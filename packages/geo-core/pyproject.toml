@@ -1,0 +1,16 @@
+[project]
+name = "geo-core"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "aiohttp>=3.10.0",
+    "beautifulsoup4>=4.12.0",
+    "reportlab>=4.2.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.24", "aioresponses>=0.7"]
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
