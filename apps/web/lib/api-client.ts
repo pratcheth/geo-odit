@@ -1,0 +1,96 @@
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+interface FetchOptions extends RequestInit {
+  token?: string;
+}
+
+class ApiClient {
+  private baseUrl: string;
+
+  constructor(baseUrl: string) {
+    this.baseUrl = baseUrl;
+  }
+
+  async fetch<T>(path: string, options: FetchOptions = {}): Promise<T> {
+    const { token, ...fetchOptions } = options;
+
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      ...(options.headers as Record<string, string>),
+    };
+
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+
+    const response = await fetch(`${this.baseUrl}${path}`, {
+      ...fetchOptions,
+      headers,
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ detail: "Request failed" }));
+      throw new Error(error.detail || `HTTP ${response.status}`);
+    }
+
+    if (response.status === 204) return undefined as T;
+    return response.json();
+  }
+
+  // Projects
+  async getProjects(token: string) {
+    return this.fetch<any[]>("/api/v1/projects", { token });
+  }
+
+  async createProject(token: string, data: { name: string; domain: string }) {
+    return this.fetch<any>("/api/v1/projects", {
+      method: "POST",
+      body: JSON.stringify(data),
+      token,
+    });
+  }
+
+  async getProject(token: string, id: string) {
+    return this.fetch<any>(`/api/v1/projects/${id}`, { token });
+  }
+
+  async deleteProject(token: string, id: string) {
+    return this.fetch<void>(`/api/v1/projects/${id}`, { method: "DELETE", token });
+  }
+
+  // Audits
+  async createAudit(token: string, projectId: string, url: string) {
+    return this.fetch<any>(`/api/v1/projects/${projectId}/audits`, {
+      method: "POST",
+      body: JSON.stringify({ url }),
+      token,
+    });
+  }
+
+  async getProjectAudits(token: string, projectId: string) {
+    return this.fetch<any[]>(`/api/v1/projects/${projectId}/audits`, { token });
+  }
+
+  async getAudit(token: string, projectId: string, auditId: string) {
+    return this.fetch<any>(`/api/v1/projects/${projectId}/audits/${auditId}`, { token });
+  }
+
+  async getRecentAudits(token: string) {
+    return this.fetch<any[]>("/api/v1/audits/recent", { token });
+  }
+
+  // Billing
+  async getUsage(token: string) {
+    return this.fetch<any>("/api/v1/billing/usage", { token });
+  }
+
+  async createCheckout(token: string, plan: string) {
+    return this.fetch<{ checkout_url: string }>("/api/v1/billing/checkout-session", {
+      method: "POST",
+      body: JSON.stringify({ plan }),
+      token,
+    });
+  }
+}
+
+export const api = new ApiClient(API_URL);
