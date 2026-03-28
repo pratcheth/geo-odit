@@ -6,7 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.middleware.auth import CurrentUser
 from app.schemas.project import ProjectCreate, ProjectResponse
+from app.schemas.audit import AuditCreate, AuditResponse, AuditDetailResponse
 from app.services import project_service
+from app.services import audit_service
 
 router = APIRouter(prefix="/api/v1/projects", tags=["projects"])
 
@@ -44,3 +46,39 @@ async def delete_project(
     db: AsyncSession = Depends(get_db),
 ):
     await project_service.delete_project(db, user, str(project_id))
+
+
+@router.get("/{project_id}/audits", response_model=list[AuditResponse])
+async def list_project_audits(
+    project_id: uuid.UUID,
+    user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+):
+    # Verify project ownership
+    await project_service.get_project(db, user, str(project_id))
+    return await audit_service.list_project_audits(db, user, str(project_id))
+
+
+@router.post(
+    "/{project_id}/audits",
+    response_model=AuditResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_audit(
+    project_id: uuid.UUID,
+    data: AuditCreate,
+    user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+):
+    project = await project_service.get_project(db, user, str(project_id))
+    return await audit_service.create_audit(db, user, project, data)
+
+
+@router.get("/{project_id}/audits/{audit_id}", response_model=AuditDetailResponse)
+async def get_audit(
+    project_id: uuid.UUID,
+    audit_id: uuid.UUID,
+    user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+):
+    return await audit_service.get_audit(db, user, str(project_id), str(audit_id))

@@ -6,15 +6,22 @@ import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import StaticPool
 
 from app.database import get_db
 from app.main import app
 from app.models import Base
 from app.models.user import User, PlanType
 
-TEST_DB_URL = "postgresql+asyncpg://geoseo:geoseo_dev@localhost:5432/geoseo_test"
+# Use SQLite for tests (no Docker needed)
+TEST_DB_URL = "sqlite+aiosqlite:///file::memory:?cache=shared&uri=true"
 
-engine = create_async_engine(TEST_DB_URL, echo=False)
+engine = create_async_engine(
+    TEST_DB_URL,
+    echo=False,
+    connect_args={"check_same_thread": False},
+    poolclass=StaticPool,
+)
 TestSession = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 
