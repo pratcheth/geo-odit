@@ -141,8 +141,14 @@ class GeoEngine:
             "geo-content",
             "geo-schema",
         ]
+        # Stagger agent starts by 3s each to avoid bursting all tokens into the same
+        # rate-limit window (Anthropic: 50k input tokens/min on Haiku).
+        async def run_agent_staggered(name: str, delay: float) -> dict:
+            await asyncio.sleep(delay)
+            return await run_agent(name, context)
+
         agent_results = await asyncio.gather(
-            *[run_agent(name, context) for name in agent_names],
+            *[run_agent_staggered(name, i * 3) for i, name in enumerate(agent_names)],
             return_exceptions=True,
         )
         agent_responses = dict(zip(agent_names, agent_results))

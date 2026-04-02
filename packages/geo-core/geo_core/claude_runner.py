@@ -36,27 +36,46 @@ async def run_agent(agent_name: str, context: dict, timeout: float = 45.0) -> di
     agent_file = AGENTS_DIR / f"{agent_name}.md"
     system_prompt = agent_file.read_text(encoding="utf-8")
 
+    # Strip raw HTML — agents only need clean text, meta, headers, and pre_computed signals.
+    # This keeps each request well under the 50k token/min rate limit when 5 agents run in parallel.
+    agent_context = {k: v for k, v in context.items() if k != "html"}
+    # Also cap text_content to 8k chars to keep prompts small for Haiku
+    if "text_content" in agent_context:
+        agent_context["text_content"] = agent_context["text_content"][:8000]
+
     client = anthropic.AsyncAnthropic()
 
-    try:
-        message = await asyncio.wait_for(
-            client.messages.create(
-                model=MODEL,
-                max_tokens=2048,
-                system=system_prompt,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": json.dumps(context, ensure_ascii=False, default=str),
-                    }
-                ],
-            ),
-            timeout=timeout,
-        )
-        response_text = message.content[0].text
-        return _extract_json(response_text)
+    last_exc: Exception | None = None
+    for attempt in range(3):
+        try:
+            message = await asyncio.wait_for(
+                client.messages.create(
+                    model=MODEL,
+                    max_tokens=2048,
+                    system=system_prompt,
+                    messages=[
+                        {
+                            "role": "user",
+                            "content": json.dumps(agent_context, ensure_ascii=False, default=str),
+                        }
+                    ],
+                ),
+                timeout=timeout,
+            )
+            response_text = message.content[0].text
+            return _extract_json(response_text)
+        except Exception as exc:
+            last_exc = exc
+            if "429" in str(exc) or "rate_limit" in str(exc).lower():
+                wait = 20 * (attempt + 1)  # 20s, 40s, 60s
+                await asyncio.sleep(wait)
+                continue
+            break  # non-rate-limit error, don't retry
 
-    except asyncio.TimeoutError:
+    # All retries exhausted (or non-retryable error)
+    exc = last_exc
+
+    if isinstance(exc, asyncio.TimeoutError):
         return {
             "score": 0,
             "findings": [
@@ -71,18 +90,18 @@ async def run_agent(agent_name: str, context: dict, timeout: float = 45.0) -> di
             "recommendations": [],
             "raw_details": {"error": "timeout"},
         }
-    except Exception as exc:
-        return {
-            "score": 0,
-            "findings": [
-                {
-                    "category": agent_name,
-                    "severity": "LOW",
-                    "title": "Analysis error",
-                    "description": str(exc),
-                    "fix": "Retry the audit",
-                }
-            ],
-            "recommendations": [],
-            "raw_details": {"error": str(exc)},
-        }
+
+    return {
+        "score": 0,
+        "findings": [
+            {
+                "category": agent_name,
+                "severity": "LOW",
+                "title": "Analysis error",
+                "description": str(exc),
+                "fix": "Retry the audit",
+            }
+        ],
+        "recommendations": [],
+        "raw_details": {"error": str(exc)},
+    }
