@@ -43,10 +43,13 @@ async def get_current_user(
     user = result.scalar_one_or_none()
 
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="User not found. Complete registration first.",
-        )
+        # Auto-create user on first authenticated request (webhook may not be configured locally)
+        email = payload.get("email") or f"{clerk_id}@unknown.local"
+        from app.models.user import PlanType
+        user = User(clerk_id=clerk_id, email=email, plan=PlanType.free)
+        db.add(user)
+        await db.commit()
+        await db.refresh(user)
 
     return user
 
