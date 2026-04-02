@@ -1,0 +1,59 @@
+from __future__ import annotations
+from dataclasses import dataclass, field
+from typing import Optional
+
+WEIGHTS = {
+    "citability": 0.25,
+    "brand": 0.20,
+    "eeat": 0.20,
+    "technical": 0.15,
+    "schema": 0.10,
+    "platform": 0.10,
+}
+
+
+@dataclass
+class Issue:
+    category: str
+    severity: str
+    title: str
+    description: str
+    fix: str
+
+
+@dataclass
+class Action:
+    priority: str
+    title: str
+    impact: str
+    steps: list[str] = field(default_factory=list)
+
+
+@dataclass
+class GeoResult:
+    url: str
+    business_type: str = "Generic"
+    geo_score: float = 0.0
+    citability_score: float = 0.0
+    brand_score: float = 0.0
+    eeat_score: float = 0.0
+    technical_score: float = 0.0
+    schema_score: float = 0.0
+    platform_score: float = 0.0
+    platform_breakdown: dict = field(default_factory=dict)
+    issues: list[Issue] = field(default_factory=list)
+    action_plan: list[Action] = field(default_factory=list)
+    raw_findings: dict = field(default_factory=dict)
+    error: Optional[str] = None
+
+    def compute_geo_score(self) -> None:
+        """Calculate weighted composite score from dimension scores."""
+        self.geo_score = round(
+            self.citability_score * WEIGHTS["citability"]
+            + self.brand_score * WEIGHTS["brand"]
+            + self.eeat_score * WEIGHTS["eeat"]
+            + self.technical_score * WEIGHTS["technical"]
+            + self.schema_score * WEIGHTS["schema"]
+            + self.platform_score * WEIGHTS["platform"],
+            1,
+        )

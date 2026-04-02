@@ -1,3 +1,3 @@
-from geo_core.engine import GeoEngine, AuditResult
+from geo_core.models import GeoResult, Issue, Action
 
-__all__ = ["GeoEngine", "AuditResult"]
+__all__ = ["GeoResult", "Issue", "Action"]
