@@ -1,70 +1,155 @@
 import pytest
-from unittest.mock import AsyncMock, patch
+import asyncio
+from unittest.mock import AsyncMock, MagicMock, patch
 from geo_core.engine import GeoEngine
+from geo_core.models import GeoResult
 
-MOCK_HTML = """
+SAMPLE_HTML = """<!DOCTYPE html>
 <html>
 <head>
-    <title>Test Page - Great SEO Content</title>
-    <meta name="description" content="This is a test page with enough content to demonstrate the GEO audit engine capabilities for testing purposes." />
+  <title>Acme SaaS — Project Management</title>
+  <meta name="description" content="Manage projects with Acme. Start free trial.">
 </head>
 <body>
-    <h1>Main Heading</h1>
-    <h2>Section One</h2>
-    <p>""" + " ".join(["word"] * 150) + """</p>
-    <h2>Section Two</h2>
-    <p>""" + " ".join(["word"] * 140) + """</p>
-    <p>""" + " ".join(["word"] * 100) + """</p>
-    <a href="/internal">Internal Link</a>
-    <a href="https://external.com">External</a>
+  <nav><a href="/pricing">Pricing</a></nav>
+  <h1>Project Management Software</h1>
+  <p>Acme helps 10,000 teams worldwide manage projects efficiently.
+     Our platform integrates with 50+ tools and costs $9/user/month.
+     Founded in 2018, we have helped companies reduce project delays by 40%.</p>
 </body>
-</html>
-"""
+</html>"""
+
+MOCK_AGENT_RESPONSE = {
+    "citability_score": 65,
+    "brand_score": 40,
+    "findings": [],
+    "recommendations": [],
+    "raw_details": {},
+}
+
+MOCK_TECHNICAL_RESPONSE = {
+    "technical_score": 70,
+    "findings": [],
+    "recommendations": [],
+    "raw_details": {"is_ssr": True},
+}
+
+MOCK_EEAT_RESPONSE = {
+    "eeat_score": 55,
+    "findings": [],
+    "recommendations": [],
+    "raw_details": {},
+}
+
+MOCK_SCHEMA_RESPONSE = {
+    "schema_score": 30,
+    "findings": [],
+    "recommendations": [],
+    "raw_details": {},
+}
+
+MOCK_PLATFORM_RESPONSE = {
+    "platform_score": 50,
+    "platform_breakdown": {
+        "google_aio": 55, "chatgpt": 45, "perplexity": 50, "gemini": 40, "bing_copilot": 60
+    },
+    "findings": [],
+    "recommendations": [],
+    "raw_details": {},
+}
 
 
 @pytest.fixture
-def engine():
-    return GeoEngine()
+def mock_fetch():
+    return {
+        "url": "https://acme.com",
+        "html": SAMPLE_HTML,
+        "headers": {"content-type": "text/html"},
+        "meta_tags": {"title": "Acme SaaS", "description": "Manage projects"},
+        "text_content": "Acme helps 10,000 teams worldwide manage projects.",
+    }
+
+
+@pytest.fixture
+def mock_technical():
+    return {
+        "ai_crawlers_allowed": {"GPTBot": True, "ClaudeBot": True, "PerplexityBot": True},
+        "security_headers": {"https": True, "strict_transport_security": True},
+        "has_sitemap": True,
+        "is_ssr": True,
+        "has_cache_headers": True,
+    }
 
 
 @pytest.mark.asyncio
-@patch("geo_core.engine.fetch_url", new_callable=AsyncMock, return_value=MOCK_HTML)
-@patch("geo_core.analyzers.crawlers.fetch_robots_txt", new_callable=AsyncMock, return_value=None)
-@patch("geo_core.analyzers.brand_mentions.BrandMentionAnalyzer._check_platform", new_callable=AsyncMock, return_value={"found": False, "platform": "test"})
-async def test_engine_returns_audit_result(mock_brand, mock_robots, mock_fetch, engine):
-    result = await engine.run("https://example.com")
-    assert result.url == "https://example.com"
-    assert 0 <= result.geo_score <= 100
-    assert result.citability_score >= 0
-    assert result.crawler_score >= 0
-    assert result.content_quality_score >= 0
+async def test_engine_run_returns_geo_result(mock_fetch, mock_technical):
+    engine = GeoEngine()
+
+    agent_responses = {
+        "geo-ai-visibility": MOCK_AGENT_RESPONSE,
+        "geo-technical": MOCK_TECHNICAL_RESPONSE,
+        "geo-content": MOCK_EEAT_RESPONSE,
+        "geo-schema": MOCK_SCHEMA_RESPONSE,
+        "geo-platform-analysis": MOCK_PLATFORM_RESPONSE,
+    }
+
+    with patch("geo_core.engine.fetch_page", AsyncMock(return_value=mock_fetch)), \
+         patch("geo_core.engine.fetch_robots_txt", AsyncMock(return_value="User-agent: *\nAllow: /")), \
+         patch("geo_core.engine.check_technical", return_value=mock_technical), \
+         patch("geo_core.engine.check_brand", AsyncMock(return_value={"wikipedia_found": False, "reddit_mentions": 0, "youtube_channel": False, "llms_txt": {"found": False, "content": None}})), \
+         patch("geo_core.engine.detect_business_type", return_value="SaaS"), \
+         patch("geo_core.engine.run_agent", AsyncMock(side_effect=lambda name, ctx, **kw: agent_responses[name])):
+        result = await engine.run("https://acme.com")
+
+    assert isinstance(result, GeoResult)
+    assert result.url == "https://acme.com"
+    assert result.business_type == "SaaS"
+    assert result.citability_score == 65
+    assert result.brand_score == 40
+    assert result.eeat_score == 55
+    assert result.technical_score == 70
+    assert result.schema_score == 30
+    assert result.platform_score == 50
+    assert result.geo_score > 0
     assert result.error is None
-    assert isinstance(result.action_plan, list)
 
 
 @pytest.mark.asyncio
-@patch("geo_core.engine.fetch_url", new_callable=AsyncMock, side_effect=Exception("Connection error"))
-async def test_engine_handles_fetch_error(mock_fetch, engine):
-    result = await engine.run("https://doesnotexist.invalid")
-    assert result.geo_score == 0
+async def test_engine_handles_fetch_error():
+    engine = GeoEngine()
+
+    with patch("geo_core.engine.fetch_page", AsyncMock(side_effect=Exception("Connection refused"))):
+        result = await engine.run("https://unreachable.example.com")
+
     assert result.error is not None
-    assert "Failed to fetch" in result.error
+    assert "Connection refused" in result.error
 
 
 @pytest.mark.asyncio
-@patch("geo_core.engine.fetch_url", new_callable=AsyncMock, return_value=MOCK_HTML)
-@patch("geo_core.analyzers.crawlers.fetch_robots_txt", new_callable=AsyncMock, return_value=None)
-@patch("geo_core.analyzers.brand_mentions.BrandMentionAnalyzer._check_platform", new_callable=AsyncMock, return_value={"found": False, "platform": "test"})
-async def test_engine_calls_progress_callback(mock_brand, mock_robots, mock_fetch, engine):
+async def test_engine_calls_progress_callback(mock_fetch, mock_technical):
+    engine = GeoEngine()
     progress_calls = []
 
     def on_progress(step, status):
         progress_calls.append((step, status))
 
-    await engine.run("https://example.com", on_progress=on_progress)
+    agent_responses = {
+        "geo-ai-visibility": MOCK_AGENT_RESPONSE,
+        "geo-technical": MOCK_TECHNICAL_RESPONSE,
+        "geo-content": MOCK_EEAT_RESPONSE,
+        "geo-schema": MOCK_SCHEMA_RESPONSE,
+        "geo-platform-analysis": MOCK_PLATFORM_RESPONSE,
+    }
 
-    steps = [call[0] for call in progress_calls]
-    assert "fetch" in steps
-    assert "analyze" in steps
-    assert "score" in steps
-    assert "plan" in steps
+    with patch("geo_core.engine.fetch_page", AsyncMock(return_value=mock_fetch)), \
+         patch("geo_core.engine.fetch_robots_txt", AsyncMock(return_value=None)), \
+         patch("geo_core.engine.check_technical", return_value=mock_technical), \
+         patch("geo_core.engine.check_brand", AsyncMock(return_value={"wikipedia_found": False, "reddit_mentions": 0, "youtube_channel": False, "llms_txt": {"found": False, "content": None}})), \
+         patch("geo_core.engine.detect_business_type", return_value="Generic"), \
+         patch("geo_core.engine.run_agent", AsyncMock(side_effect=lambda name, ctx, **kw: agent_responses[name])):
+        await engine.run("https://acme.com", on_progress=on_progress)
+
+    steps = [s for s, _ in progress_calls]
+    assert "discovery" in steps
+    assert "analysis" in steps
+    assert "complete" in steps
