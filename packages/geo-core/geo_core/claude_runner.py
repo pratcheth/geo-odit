@@ -51,7 +51,7 @@ async def run_agent(agent_name: str, context: dict, timeout: float = 45.0) -> di
             message = await asyncio.wait_for(
                 client.messages.create(
                     model=MODEL,
-                    max_tokens=2048,
+                    max_tokens=4096,
                     system=system_prompt,
                     messages=[
                         {
@@ -67,7 +67,7 @@ async def run_agent(agent_name: str, context: dict, timeout: float = 45.0) -> di
         except Exception as exc:
             last_exc = exc
             if "429" in str(exc) or "rate_limit" in str(exc).lower():
-                wait = 20 * (attempt + 1)  # 20s, 40s, 60s
+                wait = 65  # wait for rate limit window to fully reset
                 await asyncio.sleep(wait)
                 continue
             break  # non-rate-limit error, don't retry
