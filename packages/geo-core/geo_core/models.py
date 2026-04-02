@@ -1,6 +1,6 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import Any
 
 WEIGHTS = {
     "citability": 0.25,
@@ -10,6 +10,8 @@ WEIGHTS = {
     "schema": 0.10,
     "platform": 0.10,
 }
+
+assert abs(sum(WEIGHTS.values()) - 1.0) < 1e-9, "WEIGHTS must sum to 1.0"
 
 
 @dataclass
@@ -40,11 +42,11 @@ class GeoResult:
     technical_score: float = 0.0
     schema_score: float = 0.0
     platform_score: float = 0.0
-    platform_breakdown: dict = field(default_factory=dict)
+    platform_breakdown: dict[str, Any] = field(default_factory=dict)
     issues: list[Issue] = field(default_factory=list)
     action_plan: list[Action] = field(default_factory=list)
-    raw_findings: dict = field(default_factory=dict)
-    error: Optional[str] = None
+    raw_findings: dict[str, Any] = field(default_factory=dict)
+    error: str | None = None
 
     def compute_geo_score(self) -> None:
         """Calculate weighted composite score from dimension scores."""
