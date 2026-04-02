@@ -1,100 +1,93 @@
 import asyncio
 import json
 import os
-import uuid
-from dataclasses import asdict
-from datetime import datetime, timezone
+import sys
 
 import redis
-from sqlalchemy import create_engine, update
-from sqlalchemy.orm import Session
+from sqlalchemy import create_engine, text
+
+# Add geo-core package to path
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "packages", "geo-core"))
 
 from celery_config import app
+from geo_core.engine import GeoEngine
+from geo_core.models import GeoResult
 
-# Sync DB connection for Celery workers
 DATABASE_URL = os.getenv("DATABASE_URL", "").replace("+asyncpg", "")
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 
 redis_client = redis.Redis.from_url(REDIS_URL)
 
 
-def publish_progress(audit_id: str, step: str, status: str):
-    """Publish progress event via Redis Pub/Sub."""
+def publish_progress(audit_id: str, step: str, status: str) -> None:
     event = json.dumps({"step": step, "status": status})
     redis_client.publish(f"audit:{audit_id}", event)
 
 
 @app.task(bind=True, name="tasks.run_audit")
 def run_audit(self, audit_id: str, url: str, user_id: str, project_id: str):
-    """Execute a GEO audit as a Celery task."""
-    from sqlalchemy import create_engine, text
-    engine = create_engine(DATABASE_URL)
+    """Execute a GEO audit using the 6-dimension engine."""
+    db_engine = create_engine(DATABASE_URL)
 
-    # Update status to running
-    with engine.connect() as conn:
+    with db_engine.connect() as conn:
         conn.execute(
             text("UPDATE audits SET status = 'running', updated_at = NOW() WHERE id = :id"),
             {"id": audit_id},
         )
         conn.commit()
 
-    publish_progress(audit_id, "start", "running")
+    publish_progress(audit_id, "discovery", "running")
+
+    def on_progress(step: str, status: str) -> None:
+        publish_progress(audit_id, step, status)
 
     try:
-        # Import geo-core and run
-        from geo_core.engine import GeoEngine
-
         geo_engine = GeoEngine()
-
-        def on_progress(step, status):
-            publish_progress(audit_id, step, status)
-
-        # Run the async engine in a sync context
-        result = asyncio.run(geo_engine.run(url, on_progress=on_progress))
+        result: GeoResult = asyncio.run(geo_engine.run(url, on_progress=on_progress))
 
         if result.error:
-            # Audit fetching/processing failed
-            with engine.connect() as conn:
+            with db_engine.connect() as conn:
                 conn.execute(
-                    text("""
-                        UPDATE audits SET
-                            status = 'failed',
-                            error_message = :error,
-                            updated_at = NOW(),
-                            completed_at = NOW()
-                        WHERE id = :id
-                    """),
+                    text("""UPDATE audits SET status = 'failed', error_message = :error,
+                             updated_at = NOW(), completed_at = NOW() WHERE id = :id"""),
                     {"id": audit_id, "error": result.error},
                 )
                 conn.commit()
             publish_progress(audit_id, "complete", "failed")
             return {"status": "failed", "error": result.error}
 
-        # Save results
-        result_dict = asdict(result)
-        with engine.connect() as conn:
+        import dataclasses
+        results_json = json.dumps(dataclasses.asdict(result), default=str)
+
+        with db_engine.connect() as conn:
             conn.execute(
-                text("""
-                    UPDATE audits SET
-                        status = 'completed',
-                        geo_score = :geo_score,
-                        citability_score = :citability_score,
-                        crawler_score = :crawler_score,
-                        brand_score = :brand_score,
-                        content_quality_score = :content_quality_score,
-                        results = :results,
-                        updated_at = NOW(),
-                        completed_at = NOW()
-                    WHERE id = :id
-                """),
+                text("""UPDATE audits SET
+                         status = 'completed',
+                         geo_score = :geo_score,
+                         citability_score = :citability_score,
+                         brand_score = :brand_score,
+                         eeat_score = :eeat_score,
+                         technical_score = :technical_score,
+                         schema_score = :schema_score,
+                         platform_score = :platform_score,
+                         business_type = :business_type,
+                         platform_breakdown = :platform_breakdown,
+                         results = :results,
+                         updated_at = NOW(),
+                         completed_at = NOW()
+                     WHERE id = :id"""),
                 {
                     "id": audit_id,
                     "geo_score": result.geo_score,
                     "citability_score": result.citability_score,
-                    "crawler_score": result.crawler_score,
                     "brand_score": result.brand_score,
-                    "content_quality_score": result.content_quality_score,
-                    "results": json.dumps(result_dict),
+                    "eeat_score": result.eeat_score,
+                    "technical_score": result.technical_score,
+                    "schema_score": result.schema_score,
+                    "platform_score": result.platform_score,
+                    "business_type": result.business_type,
+                    "platform_breakdown": json.dumps(result.platform_breakdown),
+                    "results": results_json,
                 },
             )
             conn.commit()
@@ -102,20 +95,13 @@ def run_audit(self, audit_id: str, url: str, user_id: str, project_id: str):
         publish_progress(audit_id, "complete", "completed")
         return {"status": "completed", "geo_score": result.geo_score}
 
-    except Exception as e:
-        with engine.connect() as conn:
+    except Exception as exc:
+        with db_engine.connect() as conn:
             conn.execute(
-                text("""
-                    UPDATE audits SET
-                        status = 'failed',
-                        error_message = :error,
-                        updated_at = NOW(),
-                        completed_at = NOW()
-                    WHERE id = :id
-                """),
-                {"id": audit_id, "error": str(e)},
+                text("""UPDATE audits SET status = 'failed', error_message = :error,
+                         updated_at = NOW(), completed_at = NOW() WHERE id = :id"""),
+                {"id": audit_id, "error": str(exc)},
             )
             conn.commit()
-
         publish_progress(audit_id, "complete", "failed")
         raise
