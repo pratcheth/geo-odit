@@ -1,5 +1,6 @@
 import asyncio
 import aiohttp
+from urllib.parse import urlparse
 from typing import Callable, Optional
 
 from geo_core.models import GeoResult, Issue, Action
@@ -9,10 +10,13 @@ from geo_core.scripts.technical_checker import check_technical
 from geo_core.scripts.brand_checker import check_brand
 from geo_core.scripts.business_type import detect_business_type
 
+_EMPTY_BRAND: dict = {"wikipedia_found": False, "reddit_mentions": 0, "youtube_channel": False, "llms_txt": {"found": False, "content": None}}
+
 
 async def fetch_robots_txt(url: str, timeout: int = 10) -> Optional[str]:
     """Fetch /robots.txt from the domain. Returns content or None."""
-    domain = url.replace("https://", "").replace("http://", "").split("/")[0]
+    parsed = urlparse(url)
+    domain = parsed.netloc or parsed.path.split("/")[0]
     robots_url = f"https://{domain}/robots.txt"
     headers = {"User-Agent": "Mozilla/5.0 (compatible; GeoSEOBot/1.0)"}
     try:
@@ -25,10 +29,20 @@ async def fetch_robots_txt(url: str, timeout: int = 10) -> Optional[str]:
     return None
 
 
+def _safe_score(value, default: float = 0.0) -> float:
+    """Coerce agent score to float, returning default on failure."""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
 def _build_issues(agent_responses: dict) -> list[Issue]:
     """Collect and sort issues from all agent responses."""
     issues = []
     for agent_name, response in agent_responses.items():
+        if isinstance(response, Exception):
+            continue
         for f in response.get("findings", []):
             issues.append(Issue(
                 category=f.get("category", agent_name),
@@ -43,10 +57,12 @@ def _build_issues(agent_responses: dict) -> list[Issue]:
     return issues
 
 
-def _build_action_plan(agent_responses: dict, business_type: str) -> list[Action]:
+def _build_action_plan(agent_responses: dict) -> list[Action]:
     """Collect and sort recommendations from all agents."""
     actions = []
     for response in agent_responses.values():
+        if isinstance(response, Exception):
+            continue
         for r in response.get("recommendations", []):
             actions.append(Action(
                 priority=r.get("priority", "low"),
@@ -63,8 +79,8 @@ def _build_action_plan(agent_responses: dict, business_type: str) -> list[Action
 class GeoEngine:
     """
     3-phase GEO audit orchestrator:
-    Phase 1 - Discovery: fetch page, robots.txt, brand signals, detect business type
-    Phase 2 - Analysis: run 5 Claude sub-agents in parallel
+    Phase 1 - Discovery: fetch page (fatal), robots.txt + brand signals (recoverable)
+    Phase 2 - Analysis: run 5 Claude sub-agents in parallel; individual failures score 0
     Phase 3 - Aggregation: compute composite score, sort issues, build action plan
     """
 
@@ -79,14 +95,23 @@ class GeoEngine:
 
         # ── Phase 1: Discovery ──────────────────────────────────────────────
         progress("discovery")
+
+        # fetch_page is fatal — no page means nothing to analyze
         try:
-            page_ctx, robots_txt, brand_data = await asyncio.gather(
-                fetch_page(url),
-                fetch_robots_txt(url),
-                check_brand(url),
-            )
+            page_ctx = await fetch_page(url)
         except Exception as exc:
             return GeoResult(url=url, error=str(exc))
+
+        # robots.txt + brand are recoverable — failures return safe defaults
+        robots_txt, brand_data = await asyncio.gather(
+            fetch_robots_txt(url),
+            check_brand(url),
+            return_exceptions=True,
+        )
+        if isinstance(robots_txt, Exception):
+            robots_txt = None
+        if isinstance(brand_data, Exception):
+            brand_data = _EMPTY_BRAND
 
         technical_data = check_technical(
             robots_txt=robots_txt,
@@ -118,30 +143,34 @@ class GeoEngine:
         ]
         agent_results = await asyncio.gather(
             *[run_agent(name, context) for name in agent_names],
-            return_exceptions=False,
+            return_exceptions=True,
         )
         agent_responses = dict(zip(agent_names, agent_results))
         progress("analysis", "complete")
 
         # ── Phase 3: Aggregation ────────────────────────────────────────────
-        visibility = agent_responses["geo-ai-visibility"]
-        platform = agent_responses["geo-platform-analysis"]
-        technical = agent_responses["geo-technical"]
-        content = agent_responses["geo-content"]
-        schema = agent_responses["geo-schema"]
+        def get(name: str) -> dict:
+            r = agent_responses[name]
+            return r if not isinstance(r, Exception) else {}
+
+        visibility = get("geo-ai-visibility")
+        platform = get("geo-platform-analysis")
+        technical = get("geo-technical")
+        content = get("geo-content")
+        schema = get("geo-schema")
 
         result = GeoResult(
             url=url,
             business_type=business_type,
-            citability_score=float(visibility.get("citability_score", 0)),
-            brand_score=float(visibility.get("brand_score", 0)),
-            eeat_score=float(content.get("eeat_score", 0)),
-            technical_score=float(technical.get("technical_score", 0)),
-            schema_score=float(schema.get("schema_score", 0)),
-            platform_score=float(platform.get("platform_score", 0)),
+            citability_score=_safe_score(visibility.get("citability_score")),
+            brand_score=_safe_score(visibility.get("brand_score")),
+            eeat_score=_safe_score(content.get("eeat_score")),
+            technical_score=_safe_score(technical.get("technical_score")),
+            schema_score=_safe_score(schema.get("schema_score")),
+            platform_score=_safe_score(platform.get("platform_score")),
             platform_breakdown=platform.get("platform_breakdown", {}),
             issues=_build_issues(agent_responses),
-            action_plan=_build_action_plan(agent_responses, business_type),
+            action_plan=_build_action_plan(agent_responses),
             raw_findings=agent_responses,
         )
         result.compute_geo_score()

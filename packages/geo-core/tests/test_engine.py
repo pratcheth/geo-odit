@@ -153,3 +153,74 @@ async def test_engine_calls_progress_callback(mock_fetch, mock_technical):
     assert "discovery" in steps
     assert "analysis" in steps
     assert "complete" in steps
+
+
+@pytest.mark.asyncio
+async def test_engine_agent_failure_scores_zero(mock_fetch, mock_technical):
+    """A single agent failure should not crash the audit — that dimension scores 0."""
+    engine = GeoEngine()
+
+    def agent_side_effect(name, ctx, **kw):
+        if name == "geo-schema":
+            raise RuntimeError("Claude timeout")
+        responses = {
+            "geo-ai-visibility": MOCK_AGENT_RESPONSE,
+            "geo-technical": MOCK_TECHNICAL_RESPONSE,
+            "geo-content": MOCK_EEAT_RESPONSE,
+            "geo-platform-analysis": MOCK_PLATFORM_RESPONSE,
+        }
+        return responses[name]
+
+    with patch("geo_core.engine.fetch_page", AsyncMock(return_value=mock_fetch)), \
+         patch("geo_core.engine.fetch_robots_txt", AsyncMock(return_value=None)), \
+         patch("geo_core.engine.check_technical", return_value=mock_technical), \
+         patch("geo_core.engine.check_brand", AsyncMock(return_value={"wikipedia_found": False, "reddit_mentions": 0, "youtube_channel": False, "llms_txt": {"found": False, "content": None}})), \
+         patch("geo_core.engine.detect_business_type", return_value="SaaS"), \
+         patch("geo_core.engine.run_agent", AsyncMock(side_effect=agent_side_effect)):
+        result = await engine.run("https://acme.com")
+
+    assert result.error is None
+    assert result.schema_score == 0.0
+    assert result.citability_score == 65  # other dimensions unaffected
+
+
+@pytest.mark.asyncio
+async def test_engine_builds_issues_and_actions(mock_fetch, mock_technical):
+    """Findings and recommendations from agents are collected into issues and action_plan."""
+    engine = GeoEngine()
+
+    visibility_with_findings = {
+        "citability_score": 40,
+        "brand_score": 30,
+        "findings": [
+            {"category": "citability", "severity": "HIGH", "title": "No llms.txt", "description": "Missing", "fix": "Add llms.txt"},
+            {"category": "brand", "severity": "CRITICAL", "title": "No Wikipedia", "description": "Not found", "fix": "Create article"},
+        ],
+        "recommendations": [
+            {"priority": "high", "title": "Add llms.txt", "impact": "Improves AI visibility", "steps": ["Create /llms.txt", "Add brand info"]},
+        ],
+        "raw_details": {},
+    }
+
+    agent_responses = {
+        "geo-ai-visibility": visibility_with_findings,
+        "geo-technical": MOCK_TECHNICAL_RESPONSE,
+        "geo-content": MOCK_EEAT_RESPONSE,
+        "geo-schema": MOCK_SCHEMA_RESPONSE,
+        "geo-platform-analysis": MOCK_PLATFORM_RESPONSE,
+    }
+
+    with patch("geo_core.engine.fetch_page", AsyncMock(return_value=mock_fetch)), \
+         patch("geo_core.engine.fetch_robots_txt", AsyncMock(return_value=None)), \
+         patch("geo_core.engine.check_technical", return_value=mock_technical), \
+         patch("geo_core.engine.check_brand", AsyncMock(return_value={"wikipedia_found": False, "reddit_mentions": 0, "youtube_channel": False, "llms_txt": {"found": False, "content": None}})), \
+         patch("geo_core.engine.detect_business_type", return_value="SaaS"), \
+         patch("geo_core.engine.run_agent", AsyncMock(side_effect=lambda name, ctx, **kw: agent_responses[name])):
+        result = await engine.run("https://acme.com")
+
+    assert len(result.issues) == 2
+    assert result.issues[0].severity == "CRITICAL"   # sorted: CRITICAL before HIGH
+    assert result.issues[1].severity == "HIGH"
+    assert len(result.action_plan) == 1
+    assert result.action_plan[0].priority == "high"
+    assert len(result.action_plan[0].steps) == 2
