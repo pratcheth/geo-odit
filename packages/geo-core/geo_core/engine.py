@@ -5,6 +5,7 @@ from typing import Callable, Optional
 
 from geo_core.models import GeoResult, Issue, Action
 from geo_core.claude_runner import run_agent
+from geo_core.benchmarks import get_benchmarks
 from geo_core.scripts.fetch_page import fetch_page
 from geo_core.scripts.technical_checker import check_technical
 from geo_core.scripts.brand_checker import check_brand
@@ -96,13 +97,11 @@ class GeoEngine:
         # ── Phase 1: Discovery ──────────────────────────────────────────────
         progress("discovery")
 
-        # fetch_page is fatal — no page means nothing to analyze
         try:
             page_ctx = await fetch_page(url)
         except Exception as exc:
             return GeoResult(url=url, error=str(exc))
 
-        # robots.txt + brand are recoverable — failures return safe defaults
         robots_txt, brand_data = await asyncio.gather(
             fetch_robots_txt(url),
             check_brand(url),
@@ -120,12 +119,14 @@ class GeoEngine:
             url=url,
         )
         business_type = detect_business_type(page_ctx["html"])
+        benchmarks = get_benchmarks(business_type)
         progress("discovery", "complete")
 
         # Build context payload for Claude agents
         context = {
             **page_ctx,
             "business_type": business_type,
+            "benchmarks": benchmarks,
             "pre_computed": {
                 **technical_data,
                 **brand_data,
@@ -141,8 +142,7 @@ class GeoEngine:
             "geo-content",
             "geo-schema",
         ]
-        # Stagger agent starts by 3s each to avoid bursting all tokens into the same
-        # rate-limit window (Anthropic: 50k input tokens/min on Haiku).
+
         async def run_agent_staggered(name: str, delay: float) -> dict:
             await asyncio.sleep(delay)
             return await run_agent(name, context)
@@ -178,6 +178,21 @@ class GeoEngine:
             issues=_build_issues(agent_responses),
             action_plan=_build_action_plan(agent_responses),
             raw_findings=agent_responses,
+            score_breakdown={
+                "citability": visibility.get("score_breakdown", {}).get("citability", {}),
+                "brand":      visibility.get("score_breakdown", {}).get("brand", {}),
+                "eeat":       content.get("score_breakdown", {}),
+                "technical":  technical.get("score_breakdown", {}),
+                "schema":     schema.get("score_breakdown", {}),
+                "platform":   platform.get("score_breakdown", {}),
+            },
+            benchmark_context={
+                **visibility.get("benchmark_context", {}),
+                "eeat":      content.get("benchmark_context", {}).get("eeat", ""),
+                "technical": technical.get("benchmark_context", {}).get("technical", ""),
+                "schema":    schema.get("benchmark_context", {}).get("schema", ""),
+                "platform":  platform.get("benchmark_context", {}).get("platform", ""),
+            },
         )
         result.compute_geo_score()
 

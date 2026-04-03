@@ -22,6 +22,11 @@ SAMPLE_HTML = """<!DOCTYPE html>
 MOCK_AGENT_RESPONSE = {
     "citability_score": 65,
     "brand_score": 40,
+    "score_breakdown": {
+        "citability": {"answer_block_quality": {"score": 20, "max": 30, "note": "good"}},
+        "brand": {"wikipedia": {"score": 0, "max": 35, "note": "not found"}},
+    },
+    "benchmark_context": {"citability": "65 — above average", "brand": "40 — above average"},
     "findings": [],
     "recommendations": [],
     "raw_details": {},
@@ -29,6 +34,8 @@ MOCK_AGENT_RESPONSE = {
 
 MOCK_TECHNICAL_RESPONSE = {
     "technical_score": 70,
+    "score_breakdown": {"ai_crawler_access": {"score": 25, "max": 25, "note": "all allowed"}},
+    "benchmark_context": {"technical": "70 — above average"},
     "findings": [],
     "recommendations": [],
     "raw_details": {"is_ssr": True},
@@ -36,6 +43,8 @@ MOCK_TECHNICAL_RESPONSE = {
 
 MOCK_EEAT_RESPONSE = {
     "eeat_score": 55,
+    "score_breakdown": {"experience": {"score": 15, "max": 25, "note": "some case studies"}},
+    "benchmark_context": {"eeat": "55 — average"},
     "findings": [],
     "recommendations": [],
     "raw_details": {},
@@ -43,6 +52,8 @@ MOCK_EEAT_RESPONSE = {
 
 MOCK_SCHEMA_RESPONSE = {
     "schema_score": 30,
+    "score_breakdown": {"schema_presence": {"score": 15, "max": 20, "note": "one JSON-LD block"}},
+    "benchmark_context": {"schema": "30 — below average"},
     "findings": [],
     "recommendations": [],
     "raw_details": {},
@@ -53,6 +64,8 @@ MOCK_PLATFORM_RESPONSE = {
     "platform_breakdown": {
         "google_aio": 55, "chatgpt": 45, "perplexity": 50, "gemini": 40, "bing_copilot": 60
     },
+    "score_breakdown": {"chatgpt_readiness": {"score": 9, "max": 20, "note": "no Wikipedia"}},
+    "benchmark_context": {"platform": "50 — average"},
     "findings": [],
     "recommendations": [],
     "raw_details": {},
@@ -224,3 +237,33 @@ async def test_engine_builds_issues_and_actions(mock_fetch, mock_technical):
     assert len(result.action_plan) == 1
     assert result.action_plan[0].priority == "high"
     assert len(result.action_plan[0].steps) == 2
+
+
+@pytest.mark.asyncio
+async def test_engine_propagates_score_breakdown(mock_fetch, mock_technical):
+    """score_breakdown and benchmark_context are aggregated from agent responses."""
+    engine = GeoEngine()
+
+    agent_responses = {
+        "geo-ai-visibility": MOCK_AGENT_RESPONSE,
+        "geo-technical": MOCK_TECHNICAL_RESPONSE,
+        "geo-content": MOCK_EEAT_RESPONSE,
+        "geo-schema": MOCK_SCHEMA_RESPONSE,
+        "geo-platform-analysis": MOCK_PLATFORM_RESPONSE,
+    }
+
+    with patch("geo_core.engine.fetch_page", AsyncMock(return_value=mock_fetch)), \
+         patch("geo_core.engine.fetch_robots_txt", AsyncMock(return_value=None)), \
+         patch("geo_core.engine.check_technical", return_value=mock_technical), \
+         patch("geo_core.engine.check_brand", AsyncMock(return_value={"wikipedia_found": False, "reddit_mentions": 0, "youtube_channel": False, "llms_txt": {"found": False, "content": None}})), \
+         patch("geo_core.engine.detect_business_type", return_value="SaaS"), \
+         patch("geo_core.engine.run_agent", AsyncMock(side_effect=lambda name, ctx, **kw: agent_responses[name])):
+        result = await engine.run("https://acme.com")
+
+    assert "citability" in result.score_breakdown
+    assert "eeat" in result.score_breakdown
+    assert "technical" in result.score_breakdown
+    assert "schema" in result.score_breakdown
+    assert "platform" in result.score_breakdown
+    assert "citability" in result.benchmark_context
+    assert "eeat" in result.benchmark_context
