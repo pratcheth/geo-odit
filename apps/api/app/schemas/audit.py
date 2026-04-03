@@ -23,6 +23,8 @@ class AuditResponse(BaseModel):
     platform_score: Optional[float] = None      # new
     business_type: Optional[str] = None         # new
     platform_breakdown: Optional[dict] = None   # new
+    score_breakdown: Optional[dict] = None
+    benchmark_context: Optional[dict] = None
     error_message: Optional[str] = None
     created_at: datetime
     completed_at: Optional[datetime] = None
@@ -32,3 +34,5 @@ class AuditResponse(BaseModel):
 
 class AuditDetailResponse(AuditResponse):
     results: Optional[dict] = None
+    score_breakdown: Optional[dict] = None
+    benchmark_context: Optional[dict] = None

@@ -37,6 +37,8 @@ class Audit(BaseModel):
     platform_score: Mapped[float | None] = mapped_column(Float, nullable=True)      # new
     business_type: Mapped[str | None] = mapped_column(String(50), nullable=True)    # new
     platform_breakdown: Mapped[dict | None] = mapped_column(JSON, nullable=True)    # new
+    score_breakdown: Mapped[dict | None] = mapped_column(JSON, nullable=True)    # new
+    benchmark_context: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # new
 
     results: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
