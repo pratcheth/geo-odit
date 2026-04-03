@@ -6,7 +6,7 @@ from pathlib import Path
 import anthropic
 
 AGENTS_DIR = Path(__file__).parent / "agents"
-MODEL = "claude-haiku-4-5-20251001"
+MODEL = "claude-sonnet-4-6"
 
 
 def _extract_json(text: str) -> dict:
@@ -16,18 +16,28 @@ def _extract_json(text: str) -> dict:
     except json.JSONDecodeError:
         pass
 
-    match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
+    # Greedy inner group — captures the full (possibly nested) JSON object inside the code fence
+    match = re.search(r"```(?:json)?\s*(\{.*\})\s*```", text, re.DOTALL)
     if match:
-        return json.loads(match.group(1))
+        try:
+            return json.loads(match.group(1))
+        except json.JSONDecodeError:
+            pass
 
-    match = re.search(r"\{.*\}", text, re.DOTALL)
-    if match:
-        return json.loads(match.group(0))
+    # Fallback: find the last '}' and scan backwards for the matching opening '{'
+    last_close = text.rfind("}")
+    if last_close != -1:
+        first_open = text.find("{")
+        if first_open != -1 and first_open < last_close:
+            try:
+                return json.loads(text[first_open : last_close + 1])
+            except json.JSONDecodeError:
+                pass
 
     raise ValueError(f"No JSON found in response: {text[:200]}")
 
 
-async def run_agent(agent_name: str, context: dict, timeout: float = 45.0) -> dict:
+async def run_agent(agent_name: str, context: dict, timeout: float = 60.0) -> dict:
     """
     Load agent markdown file and call Claude API with context payload.
     Returns parsed JSON dict from Claude's response.
@@ -37,9 +47,8 @@ async def run_agent(agent_name: str, context: dict, timeout: float = 45.0) -> di
     system_prompt = agent_file.read_text(encoding="utf-8")
 
     # Strip raw HTML — agents only need clean text, meta, headers, and pre_computed signals.
-    # This keeps each request well under the 50k token/min rate limit when 5 agents run in parallel.
     agent_context = {k: v for k, v in context.items() if k != "html"}
-    # Also cap text_content to 8k chars to keep prompts small for Haiku
+    # Cap text_content to 8k chars to keep prompts manageable
     if "text_content" in agent_context:
         agent_context["text_content"] = agent_context["text_content"][:8000]
 
@@ -52,6 +61,7 @@ async def run_agent(agent_name: str, context: dict, timeout: float = 45.0) -> di
                 client.messages.create(
                     model=MODEL,
                     max_tokens=4096,
+                    temperature=0,
                     system=system_prompt,
                     messages=[
                         {
@@ -72,7 +82,6 @@ async def run_agent(agent_name: str, context: dict, timeout: float = 45.0) -> di
                 continue
             break  # non-rate-limit error, don't retry
 
-    # All retries exhausted (or non-retryable error)
     exc = last_exc
 
     if isinstance(exc, asyncio.TimeoutError):
