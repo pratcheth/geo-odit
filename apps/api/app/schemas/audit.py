@@ -34,5 +34,3 @@ class AuditResponse(BaseModel):
 
 class AuditDetailResponse(AuditResponse):
     results: Optional[dict] = None
-    score_breakdown: Optional[dict] = None
-    benchmark_context: Optional[dict] = None

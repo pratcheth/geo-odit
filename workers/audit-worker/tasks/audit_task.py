@@ -88,7 +88,7 @@ def run_audit(self, audit_id: str, url: str, user_id: str, project_id: str):
                     "schema_score": result.schema_score,
                     "platform_score": result.platform_score,
                     "business_type": result.business_type,
-                    "platform_breakdown": json.dumps(result.platform_breakdown),
+                    "platform_breakdown": json.dumps(result.platform_breakdown) if result.platform_breakdown else None,
                     "score_breakdown": json.dumps(result.score_breakdown) if result.score_breakdown else None,
                     "benchmark_context": json.dumps(result.benchmark_context) if result.benchmark_context else None,
                     "results": results_json,
