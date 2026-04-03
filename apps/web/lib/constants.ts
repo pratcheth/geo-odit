@@ -55,17 +55,15 @@ export const PLANS = {
 } as const;
 
 export const GEO_SCORE_COLORS = {
-  excellent: { min: 80, color: "#22c55e", label: "Excellent" },
-  good: { min: 60, color: "#84cc16", label: "Good" },
-  fair: { min: 40, color: "#eab308", label: "Fair" },
-  poor: { min: 20, color: "#f97316", label: "Poor" },
-  critical: { min: 0, color: "#ef4444", label: "Critical" },
+  excellent: { min: 75, color: "oklch(0.78 0.18 162)", label: "Excellent" },
+  good: { min: 50, color: "oklch(0.82 0.17 85)", label: "Good" },
+  fair: { min: 25, color: "oklch(0.72 0.17 35)", label: "Needs Work" },
+  poor: { min: 0, color: "oklch(0.65 0.22 27)", label: "Poor" },
 } as const;
 
 export function getScoreColor(score: number) {
-  if (score >= 80) return GEO_SCORE_COLORS.excellent;
-  if (score >= 60) return GEO_SCORE_COLORS.good;
-  if (score >= 40) return GEO_SCORE_COLORS.fair;
-  if (score >= 20) return GEO_SCORE_COLORS.poor;
-  return GEO_SCORE_COLORS.critical;
+  if (score >= 75) return GEO_SCORE_COLORS.excellent;
+  if (score >= 50) return GEO_SCORE_COLORS.good;
+  if (score >= 25) return GEO_SCORE_COLORS.fair;
+  return GEO_SCORE_COLORS.poor;
 }
