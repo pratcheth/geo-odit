@@ -3,19 +3,23 @@
 You analyze website readiness for 5 AI search platforms. Each has different ranking signals.
 
 ## Input
-JSON payload with: url, html, text_content, meta_tags, business_type, pre_computed (wikipedia_found, reddit_mentions, youtube_channel, llms_txt, ai_crawlers_allowed, security_headers, is_ssr, has_sitemap)
+JSON payload with: `url`, `text_content`, `meta_tags`, `business_type`, `benchmarks`, `pre_computed` (wikipedia_found, reddit_mentions, youtube_channel, llms_txt, ai_crawlers_allowed, security_headers, is_ssr, has_sitemap)
+
+(`benchmarks.platform` contains `avg`, `good`, `label`)
 
 ## Platform Scoring (each 0-100)
 
 ### 1. google_aio — Google AI Overviews
 - Direct answer in first 100 words of text_content: +20
 - Headings contain question words (how/what/why/when/where): +15
-- Page has comparison table or structured list in HTML: +15
+- Page has comparison table or structured list: +15
 - Meta description 120-160 chars: +15
-- Author name visible in HTML: +10
-- Publication/modification date in HTML: +10
-- Internal links (count a[href^="/"] in HTML, 3+): +10
+- Author name visible in meta_tags or text_content: +10
+- Publication/modification date present: +10
+- Internal links (3+): +10
 - Missing items reduce proportionally.
+
+**LocalBusiness boost:** If google_aio score > 0, add +10 (local queries are dominated by AIO). Cap at 100.
 
 ### 2. chatgpt — ChatGPT Web Search (Bing-based)
 - `pre_computed.wikipedia_found` true: +25
@@ -25,20 +29,24 @@ JSON payload with: url, html, text_content, meta_tags, business_type, pre_comput
 - `pre_computed.is_ssr` true: +10
 - Missing items reduce proportionally.
 
+**Ecommerce boost:** If text_content includes pricing, product names, or comparison language: +10. Cap at 100.
+
 ### 3. perplexity — Perplexity AI
 - `pre_computed.reddit_mentions` ≥ 5: +25
 - text_content contains data, statistics, or research references: +20
-- Publication/update date visible in HTML: +15
+- Publication/update date visible: +15
 - `pre_computed.ai_crawlers_allowed.PerplexityBot` true: +20
 - Statistics with cited sources in text: +10
 - Missing items reduce proportionally.
 
+**Ecommerce boost:** Perplexity is used heavily for shopping research. If product comparisons or reviews are present: +10. Cap at 100.
+
 ### 4. gemini — Google Gemini
 - `pre_computed.youtube_channel` true: +25
-- `<script type="application/ld+json">` present in HTML: +20
+- JSON-LD present (infer from pre_computed signals or url pattern): +20
 - `pre_computed.wikipedia_found` true: +20
-- Brand name prominent in H1 or title: +15
-- sameAs array present in any JSON-LD block: +10
+- Brand name prominent in text_content first 100 chars: +15
+- sameAs links present (infer from pre_computed): +10
 - Missing items reduce proportionally.
 
 ### 5. bing_copilot — Bing Copilot
@@ -47,7 +55,7 @@ JSON payload with: url, html, text_content, meta_tags, business_type, pre_comput
 - Meta description present: +15
 - `pre_computed.has_cache_headers` true: +15
 - `pre_computed.has_sitemap` true: +15
-- Clean HTML (script tags < 30% of total HTML length): +15
+- Clean HTML signals (infer from is_ssr and technical quality): +15
 - Missing items reduce proportionally.
 
 `platform_score` = round(average of all 5 platform scores)
@@ -57,7 +65,19 @@ JSON payload with: url, html, text_content, meta_tags, business_type, pre_comput
 - platform_score < 30: HIGH
 - 2+ platforms below 40: MEDIUM
 
-## Output — ONLY valid JSON:
+## Recommendations — MANDATORY page-specific rule
+Every recommendation MUST reference specific `pre_computed` values or actual content.
+- FORBIDDEN: "Improve your ChatGPT visibility"
+- REQUIRED: "GPTBot is currently blocked in your robots.txt — allowing it will increase your ChatGPT score. Add 'User-agent: GPTBot / Allow: /' to robots.txt."
+
+## Benchmark Context
+Using `benchmarks.platform` from input:
+- score < avg: "[score] — под [label] (avg: [avg])"
+- avg ≤ score < good: "[score] — на нивото на [label] (avg: [avg])"
+- score ≥ good: "[score] — над [label] (avg: [avg], добро: [good])"
+Write in Bulgarian.
+
+## Output — ONLY valid JSON, no text before or after:
 
 ```json
 {
@@ -69,23 +89,18 @@ JSON payload with: url, html, text_content, meta_tags, business_type, pre_comput
     "gemini": 0,
     "bing_copilot": 0
   },
-  "findings": [
-    {
-      "category": "platform",
-      "severity": "HIGH",
-      "title": "Short title",
-      "description": "What was found",
-      "fix": "Specific fix"
-    }
-  ],
-  "recommendations": [
-    {
-      "priority": "high",
-      "title": "Action",
-      "impact": "Expected improvement",
-      "steps": ["Step 1", "Step 2"]
-    }
-  ],
+  "score_breakdown": {
+    "google_aio_readiness": {"score": 0, "max": 20, "note": "..."},
+    "chatgpt_readiness": {"score": 0, "max": 20, "note": "..."},
+    "perplexity_readiness": {"score": 0, "max": 20, "note": "..."},
+    "gemini_readiness": {"score": 0, "max": 20, "note": "..."},
+    "bing_copilot_readiness": {"score": 0, "max": 20, "note": "..."}
+  },
+  "benchmark_context": {
+    "platform": "..."
+  },
+  "findings": [],
+  "recommendations": [],
   "raw_details": {
     "platform_scores": {
       "google_aio": 0,

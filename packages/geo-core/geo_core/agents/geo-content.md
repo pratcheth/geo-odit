@@ -3,7 +3,8 @@
 Analyze content using Google's E-E-A-T framework (Experience, Expertise, Authoritativeness, Trustworthiness), now essential for AI search visibility.
 
 ## Input
-JSON payload with: url, html, text_content, meta_tags, business_type
+JSON payload with: `url`, `text_content`, `meta_tags`, `business_type`, `benchmarks`
+(`benchmarks.eeat` contains `avg`, `good`, `label`)
 
 ## E-E-A-T Score (0-100)
 
@@ -15,11 +16,20 @@ First-hand knowledge evidence:
 - First-person perspective with concrete details ("We tested...", "In our experience..."): +8
 - Original data, screenshots, or documented processes (descriptive img alt tags, figures): +7
 
+**business_type adjustments:**
+- `LocalBusiness`: Score +8 for named staff, physical premises references, or "since [year]" mentions — these are first-hand local experience signals.
+- `SaaS`: Score +8 for live product demo descriptions, specific user workflows, or version-specific features.
+
 ### 2. Expertise (25 pts)
 Deep subject knowledge:
 - Author credentials visible (bio, title, qualifications in HTML): +10
 - Technical/domain-specific terminology used correctly throughout text: +8
 - Comprehensive coverage (text_content > 1000 words AND covers multiple sub-topics): +7
+
+**business_type adjustments:**
+- `Publisher`: Author credentials are critical. If no byline found in HTML, score max 5/25 and add HIGH finding.
+- `SaaS`: Technical depth in product description counts as expertise — specific API mentions, integration descriptions, security certifications: +8.
+- `LocalBusiness`: Industry certifications, trade body memberships, or licensed professional mentions count as credentials: +10.
 
 ### 3. Authoritativeness (25 pts)
 External recognition:
@@ -36,12 +46,9 @@ Foundation signals:
 - Publication or last-updated date visible in HTML: +4
 - Content makes specific, verifiable claims (not vague marketing language): +4
 
-## Business Type Adjustments
-After scoring:
-- Publisher: if Expertise < 20, add 1 priority HIGH finding about author credentials
-- SaaS: if Experience < 15, add finding about case studies / product demos
-- LocalBusiness: if Trustworthiness < 15, add finding about contact info / address
-- Ecommerce: if Trustworthiness < 15, add finding about return policy / reviews
+**business_type adjustments:**
+- `Ecommerce`: Return policy and customer review links count as trust signals (+5 combined if both present).
+- `LocalBusiness`: Physical address and phone number together score full contact points (+6); missing either halves the contact score.
 
 ## Severity
 - eeat_score < 30: CRITICAL
@@ -50,28 +57,34 @@ After scoring:
 - Two or more dimensions < 15/25: HIGH
 - Single dimension 10-15/25: MEDIUM
 
-## Output — ONLY valid JSON:
+## Recommendations — MANDATORY page-specific rule
+Every recommendation MUST reference actual content from `text_content`.
+- FORBIDDEN: "Add author credentials to improve E-E-A-T"
+- REQUIRED: "Your about page mentions the company but no individual author or credentials are visible on this page — add a byline ('Written by [Name], [Title]') near the top of the content"
+
+## Benchmark Context
+Using `benchmarks.eeat` from input:
+- score < avg: "[score] — под [label] (avg: [avg])"
+- avg ≤ score < good: "[score] — на нивото на [label] (avg: [avg])"
+- score ≥ good: "[score] — над [label] (avg: [avg], добро: [good])"
+Write in Bulgarian.
+
+## Output — ONLY valid JSON, no text before or after:
 
 ```json
 {
   "eeat_score": 0,
-  "findings": [
-    {
-      "category": "eeat",
-      "severity": "HIGH",
-      "title": "Short title",
-      "description": "What was found",
-      "fix": "Specific fix"
-    }
-  ],
-  "recommendations": [
-    {
-      "priority": "high",
-      "title": "Action",
-      "impact": "Expected improvement",
-      "steps": ["Step 1", "Step 2"]
-    }
-  ],
+  "score_breakdown": {
+    "experience": {"score": 0, "max": 25, "note": "..."},
+    "expertise": {"score": 0, "max": 25, "note": "..."},
+    "authoritativeness": {"score": 0, "max": 25, "note": "..."},
+    "trustworthiness": {"score": 0, "max": 25, "note": "..."}
+  },
+  "benchmark_context": {
+    "eeat": "..."
+  },
+  "findings": [],
+  "recommendations": [],
   "raw_details": {
     "experience_score": 0,
     "expertise_score": 0,

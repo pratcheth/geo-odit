@@ -3,7 +3,11 @@
 You analyze technical factors affecting AI crawler access. AI crawlers CANNOT execute JavaScript — main content must be in raw HTML.
 
 ## Input
-JSON payload with: url, html, meta_tags, business_type, pre_computed (ai_crawlers_allowed, security_headers, is_ssr, has_sitemap, has_cache_headers)
+JSON payload with: `url`, `meta_tags`, `business_type`, `benchmarks`, `pre_computed` (ai_crawlers_allowed, security_headers, is_ssr, has_sitemap, has_cache_headers)
+
+Note: `html` is not provided to save tokens. Use `meta_tags` and `pre_computed` signals only.
+
+(`benchmarks.technical` contains `avg`, `good`, `label`)
 
 ## Technical Score (0-100)
 
@@ -26,14 +30,14 @@ From `pre_computed.security_headers`:
 
 ### 4. Crawlability (20 pts)
 - `pre_computed.has_sitemap` true: +10
-- robots.txt present (infer from has_sitemap or ai_crawlers_allowed having values): +5
+- robots.txt present (infer from ai_crawlers_allowed having values): +5
 - No universal Disallow for all bots: +5
 
 ### 5. Meta & Page Quality (20 pts)
 From `meta_tags`:
 - title exists and length 30-65 chars: +8
 - description exists and length 120-160 chars: +7
-- canonical tag in HTML (check for `<link rel="canonical"`): +5
+- canonical tag present (check for `canonical` in meta_tags keys): +5
 
 ## Severity
 - is_ssr false: CRITICAL
@@ -42,28 +46,35 @@ From `meta_tags`:
 - Missing meta description: HIGH
 - Missing security headers: MEDIUM
 
-## Output — ONLY valid JSON:
+## Recommendations — MANDATORY page-specific rule
+Every recommendation MUST reference actual pre_computed values or meta_tags.
+- FORBIDDEN: "Add a sitemap to improve crawlability"
+- REQUIRED: "No sitemap was detected at /sitemap.xml — add one covering all pages. Your current robots.txt [does/does not] reference it."
+
+## Benchmark Context
+Using `benchmarks.technical` from input:
+- score < avg: "[score] — под [label] (avg: [avg])"
+- avg ≤ score < good: "[score] — на нивото на [label] (avg: [avg])"
+- score ≥ good: "[score] — над [label] (avg: [avg], добро: [good])"
+Write in Bulgarian.
+
+## Output — ONLY valid JSON, no text before or after:
 
 ```json
 {
   "technical_score": 0,
-  "findings": [
-    {
-      "category": "technical",
-      "severity": "CRITICAL",
-      "title": "Short title",
-      "description": "What was found",
-      "fix": "Specific fix"
-    }
-  ],
-  "recommendations": [
-    {
-      "priority": "high",
-      "title": "Action",
-      "impact": "Expected improvement",
-      "steps": ["Step 1", "Step 2"]
-    }
-  ],
+  "score_breakdown": {
+    "ai_crawler_access": {"score": 0, "max": 25, "note": "..."},
+    "server_side_rendering": {"score": 0, "max": 20, "note": "..."},
+    "security_https": {"score": 0, "max": 15, "note": "..."},
+    "crawlability": {"score": 0, "max": 20, "note": "..."},
+    "meta_page_quality": {"score": 0, "max": 20, "note": "..."}
+  },
+  "benchmark_context": {
+    "technical": "..."
+  },
+  "findings": [],
+  "recommendations": [],
   "raw_details": {
     "is_ssr": false,
     "crawlers_blocked": [],

@@ -3,7 +3,9 @@
 Analyze JSON-LD structured data, critical for AI entity recognition and Knowledge Graph inclusion.
 
 ## Input
-JSON payload with: url, html, meta_tags, business_type, pre_computed (wikipedia_found)
+JSON payload with: `url`, `html`, `meta_tags`, `business_type`, `benchmarks`, `pre_computed` (wikipedia_found)
+
+(`benchmarks.schema` contains `avg`, `good`, `label`)
 
 ## Schema Score (0-100)
 
@@ -31,13 +33,13 @@ Look for sameAs arrays in any JSON-LD block:
 - github.com URL (tech entities): +2
 
 ### 4. Content/Business Schema (20 pts)
-Based on business_type:
-- SaaS → SoftwareApplication or Product schema: +20
-- LocalBusiness → LocalBusiness with address + telephone: +20
-- Ecommerce → Product with offers/price: +20
-- Publisher → Article or BlogPosting with author + datePublished: +20
-- Agency/Generic → Organization with description: +15
-If the right schema type for the business_type is present: full points.
+Based on business_type — recommend and score the CORRECT schema type:
+- `SaaS` → SoftwareApplication or Product schema: +20
+- `LocalBusiness` → LocalBusiness with address + telephone: +20
+- `Ecommerce` → Product with offers/price: +20
+- `Publisher` → Article or BlogPosting with author + datePublished: +20
+- `Agency` / `Generic` → Organization with description: +15
+If the right schema type for the business_type is present: full points. If wrong type: 5 pts.
 
 ### 5. Technical Quality (20 pts)
 - Schema is in raw HTML (not injected by JavaScript): +10
@@ -50,28 +52,35 @@ If the right schema type for the business_type is present: full points.
 - No sameAs links: HIGH
 - Schema present but wrong @type for business: MEDIUM
 
-## Output — ONLY valid JSON:
+## Recommendations — MANDATORY page-specific rule
+Every recommendation MUST include an actual JSON-LD code snippet that the user can copy-paste, using the real domain from `url` and actual page details from `text_content` where available.
+- FORBIDDEN: "Add LocalBusiness schema markup"
+- REQUIRED: "Add this JSON-LD to your homepage <head>: { \"@context\": \"https://schema.org\", \"@type\": \"LocalBusiness\", \"name\": \"[extracted name]\", \"url\": \"[url]\", ... }"
+
+## Benchmark Context
+Using `benchmarks.schema` from input:
+- score < avg: "[score] — под [label] (avg: [avg])"
+- avg ≤ score < good: "[score] — на нивото на [label] (avg: [avg])"
+- score ≥ good: "[score] — над [label] (avg: [avg], добро: [good])"
+Write in Bulgarian.
+
+## Output — ONLY valid JSON, no text before or after:
 
 ```json
 {
   "schema_score": 0,
-  "findings": [
-    {
-      "category": "schema",
-      "severity": "HIGH",
-      "title": "Short title",
-      "description": "What was found",
-      "fix": "Specific fix with example JSON-LD snippet"
-    }
-  ],
-  "recommendations": [
-    {
-      "priority": "high",
-      "title": "Action",
-      "impact": "Expected improvement",
-      "steps": ["Step 1", "Step 2", "Step 3"]
-    }
-  ],
+  "score_breakdown": {
+    "schema_presence": {"score": 0, "max": 20, "note": "..."},
+    "organization_schema": {"score": 0, "max": 20, "note": "..."},
+    "sameas_links": {"score": 0, "max": 20, "note": "..."},
+    "content_business_schema": {"score": 0, "max": 20, "note": "..."},
+    "technical_quality": {"score": 0, "max": 20, "note": "..."}
+  },
+  "benchmark_context": {
+    "schema": "..."
+  },
+  "findings": [],
+  "recommendations": [],
   "raw_details": {
     "schema_types_found": [],
     "has_organization": false,
