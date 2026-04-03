@@ -96,12 +96,42 @@ export default function AuditResultPage() {
         <div className="col-span-2 md:col-span-1">
           <GeoScoreCard score={audit.geo_score || 0} label="GEO Score" />
         </div>
-        <GeoScoreCard score={audit.citability_score || 0} label="Citability" />
-        <GeoScoreCard score={audit.brand_score || 0} label="Brand" />
-        <GeoScoreCard score={audit.eeat_score || 0} label="E-E-A-T" />
-        <GeoScoreCard score={audit.technical_score || 0} label="Technical" />
-        <GeoScoreCard score={audit.schema_score || 0} label="Schema" />
-        <GeoScoreCard score={audit.platform_score || 0} label="Platform" />
+        <GeoScoreCard
+          score={audit.citability_score || 0}
+          label="Citability"
+          breakdown={audit.score_breakdown?.citability}
+          benchmarkText={audit.benchmark_context?.citability}
+        />
+        <GeoScoreCard
+          score={audit.brand_score || 0}
+          label="Brand"
+          breakdown={audit.score_breakdown?.brand}
+          benchmarkText={audit.benchmark_context?.brand}
+        />
+        <GeoScoreCard
+          score={audit.eeat_score || 0}
+          label="E-E-A-T"
+          breakdown={audit.score_breakdown?.eeat}
+          benchmarkText={audit.benchmark_context?.eeat}
+        />
+        <GeoScoreCard
+          score={audit.technical_score || 0}
+          label="Technical"
+          breakdown={audit.score_breakdown?.technical}
+          benchmarkText={audit.benchmark_context?.technical}
+        />
+        <GeoScoreCard
+          score={audit.schema_score || 0}
+          label="Schema"
+          breakdown={audit.score_breakdown?.schema}
+          benchmarkText={audit.benchmark_context?.schema}
+        />
+        <GeoScoreCard
+          score={audit.platform_score || 0}
+          label="Platform"
+          breakdown={audit.score_breakdown?.platform}
+          benchmarkText={audit.benchmark_context?.platform}
+        />
       </div>
 
       {/* Platform breakdown */}

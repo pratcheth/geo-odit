@@ -2,13 +2,22 @@
 
 import { getScoreColor } from "@/lib/constants";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ScoreBreakdown } from "@/components/dashboard/score-breakdown";
+
+interface SubScore {
+  score: number;
+  max: number;
+  note: string;
+}
 
 interface GeoScoreCardProps {
   score: number;
   label?: string;
+  breakdown?: Record<string, SubScore>;
+  benchmarkText?: string;
 }
 
-export function GeoScoreCard({ score, label = "GEO Score" }: GeoScoreCardProps) {
+export function GeoScoreCard({ score, label = "GEO Score", breakdown, benchmarkText }: GeoScoreCardProps) {
   const { color, label: scoreLabel } = getScoreColor(score);
   const circumference = 2 * Math.PI * 45;
   const offset = circumference - (score / 100) * circumference;
@@ -33,6 +42,15 @@ export function GeoScoreCard({ score, label = "GEO Score" }: GeoScoreCardProps) 
             <span className="text-xs text-gray-500">{scoreLabel}</span>
           </div>
         </div>
+        {breakdown && (
+          <div className="w-full mt-2">
+            <ScoreBreakdown
+              dimension={label}
+              breakdown={breakdown}
+              benchmarkText={benchmarkText}
+            />
+          </div>
+        )}
       </CardContent>
     </Card>
   );
