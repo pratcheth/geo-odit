@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 
-interface SubScore {
+export interface SubScore {
   score: number;
   max: number;
   note: string;

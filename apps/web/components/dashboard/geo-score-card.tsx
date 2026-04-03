@@ -2,13 +2,7 @@
 
 import { getScoreColor } from "@/lib/constants";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ScoreBreakdown } from "@/components/dashboard/score-breakdown";
-
-interface SubScore {
-  score: number;
-  max: number;
-  note: string;
-}
+import { ScoreBreakdown, SubScore } from "@/components/dashboard/score-breakdown";
 
 interface GeoScoreCardProps {
   score: number;
