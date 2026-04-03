@@ -46,7 +46,9 @@ class GeoResult:
     issues: list[Issue] = field(default_factory=list)
     action_plan: list[Action] = field(default_factory=list)
     raw_findings: dict[str, Any] = field(default_factory=dict)
+    # Shape: {"citability": {"sub_dim": {"score": int, "max": int, "note": str}, ...}, ...}
     score_breakdown: dict[str, Any] = field(default_factory=dict)
+    # Shape: {"citability": "42 — под средното за LocalBusiness (avg: 42)", ...}
     benchmark_context: dict[str, Any] = field(default_factory=dict)
     error: str | None = None
 

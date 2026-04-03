@@ -1,3 +1,9 @@
+"""
+Static industry benchmark averages for GEO audit scores.
+Values are estimates based on typical content quality across business types.
+Each dimension has: avg (industry average), good (target score), label (Bulgarian display text).
+"""
+
 BENCHMARKS: dict[str, dict[str, dict]] = {
     "SaaS": {
         "citability": {"avg": 58, "good": 72, "label": "средното за SaaS"},
@@ -48,6 +54,8 @@ BENCHMARKS: dict[str, dict[str, dict]] = {
         "platform":    {"avg": 48, "good": 65, "label": "средното"},
     },
 }
+
+__all__ = ["get_benchmarks"]
 
 
 def get_benchmarks(business_type: str) -> dict:
