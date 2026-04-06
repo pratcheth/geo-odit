@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Optional
+from typing import Literal, Optional
 
 
 class UsageResponse(BaseModel):
@@ -10,7 +10,7 @@ class UsageResponse(BaseModel):
 
 
 class CheckoutSessionRequest(BaseModel):
-    plan: str  # "starter", "pro", "agency"
+    plan: Literal["starter", "pro", "agency"]
 
 
 class CheckoutSessionResponse(BaseModel):

@@ -9,19 +9,21 @@ from app.models.subscription import Subscription, SubscriptionStatus
 
 stripe.api_key = settings.stripe_secret_key
 
-# Map plan names to Stripe price IDs (configure in Stripe Dashboard)
-STRIPE_PRICE_IDS = {
-    "starter": "price_starter_monthly",  # Replace with real Stripe price IDs
-    "pro": "price_pro_monthly",
-    "agency": "price_agency_monthly",
-}
+def _get_stripe_price_ids() -> dict[str, str]:
+    return {
+        "starter": settings.stripe_price_starter,
+        "pro": settings.stripe_price_pro,
+        "agency": settings.stripe_price_agency,
+    }
 
 
 async def create_checkout_session(db: AsyncSession, user: User, plan: str) -> str:
-    if plan not in STRIPE_PRICE_IDS:
+    price_ids = _get_stripe_price_ids()
+    price_id = price_ids.get(plan, "")
+    if not price_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid plan: {plan}. Choose from: starter, pro, agency",
+            detail=f"Stripe price ID not configured for plan: {plan}",
         )
 
     # Create or retrieve Stripe customer
@@ -35,10 +37,10 @@ async def create_checkout_session(db: AsyncSession, user: User, plan: str) -> st
 
     session = stripe.checkout.Session.create(
         customer=user.stripe_customer_id,
-        line_items=[{"price": STRIPE_PRICE_IDS[plan], "quantity": 1}],
+        line_items=[{"price": price_id, "quantity": 1}],
         mode="subscription",
-        success_url=f"{settings.cors_origin_list[0]}/settings/billing?success=true",
-        cancel_url=f"{settings.cors_origin_list[0]}/settings/billing?canceled=true",
+        success_url=f"{settings.app_url}/settings/billing?success=true",
+        cancel_url=f"{settings.app_url}/settings/billing?canceled=true",
     )
 
     return session.url
@@ -53,7 +55,7 @@ async def create_portal_session(user: User) -> str:
 
     session = stripe.billing_portal.Session.create(
         customer=user.stripe_customer_id,
-        return_url=f"{settings.cors_origin_list[0]}/settings/billing",
+        return_url=f"{settings.app_url}/settings/billing",
     )
     return session.url
 
@@ -154,7 +156,7 @@ async def handle_webhook_event(db: AsyncSession, event: dict) -> None:
 
 
 def _price_id_to_plan(price_id: str) -> str:
-    for plan, pid in STRIPE_PRICE_IDS.items():
+    for plan, pid in _get_stripe_price_ids().items():
         if pid == price_id:
             return plan
     return "free"

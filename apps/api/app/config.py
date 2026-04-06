@@ -9,6 +9,10 @@ class Settings(BaseSettings):
     clerk_webhook_secret: str = ""
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
+    stripe_price_starter: str = ""
+    stripe_price_pro: str = ""
+    stripe_price_agency: str = ""
+    app_url: str = "http://localhost:3000"
     cors_origins: str = "http://localhost:3000"
 
     @property
