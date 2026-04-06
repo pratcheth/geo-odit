@@ -42,3 +42,10 @@ export interface Usage {
 export interface CheckoutResponse {
   checkout_url: string;
 }
+
+export interface BrandingSettings {
+  company_name: string | null;
+  logo_path: string | null;
+  primary_color: string | null;
+  footer_text: string | null;
+}
