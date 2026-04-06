@@ -81,6 +81,53 @@ async def test_recent_audits(client: AsyncClient, project: Project, db_session):
     assert len(response.json()) >= 1
 
 
+# ---------------------------------------------------------------------------
+# SSRF / URL-validation tests
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_audit_rejects_private_ip(client: AsyncClient, project: Project):
+    """Private loopback IP must be rejected with 422."""
+    response = await client.post(
+        f"/api/v1/projects/{project.id}/audits",
+        json={"url": "http://127.0.0.1/admin"},
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_audit_rejects_non_http_scheme(client: AsyncClient, project: Project):
+    """Non-HTTP schemes must be rejected with 422."""
+    response = await client.post(
+        f"/api/v1/projects/{project.id}/audits",
+        json={"url": "ftp://evil.com/file"},
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_audit_rejects_internal_metadata(client: AsyncClient, project: Project):
+    """AWS/cloud metadata endpoint must be rejected with 422."""
+    response = await client.post(
+        f"/api/v1/projects/{project.id}/audits",
+        json={"url": "http://169.254.169.254/latest/meta-data/"},
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+@patch("app.services.audit_service.celery_app")
+async def test_audit_accepts_valid_url(mock_celery, client: AsyncClient, project: Project):
+    """A well-formed public URL must be accepted with 201."""
+    mock_celery.send_task.return_value = MagicMock(id="task-456")
+    response = await client.post(
+        f"/api/v1/projects/{project.id}/audits",
+        json={"url": "https://example.com/page"},
+    )
+    assert response.status_code == 201
+    assert response.json()["url"] == "https://example.com/page"
+
+
 @pytest.mark.asyncio
 @patch("app.services.audit_service.celery_app")
 async def test_audit_limit_enforced(mock_celery, client: AsyncClient, project: Project, db_session):
