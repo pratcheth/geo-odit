@@ -39,6 +39,7 @@ class Audit(BaseModel):
     platform_breakdown: Mapped[dict | None] = mapped_column(JSON, nullable=True)    # new
     score_breakdown: Mapped[dict | None] = mapped_column(JSON, nullable=True)    # new
     benchmark_context: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # new
+    pdf_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
 
     results: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
