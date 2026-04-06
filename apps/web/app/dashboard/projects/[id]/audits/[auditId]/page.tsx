@@ -12,22 +12,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SEVERITY_ORDER, SEVERITY_COLORS, PLATFORM_LABELS } from "@/lib/constants";
 import { ArrowLeft, AlertTriangle } from "lucide-react";
-
-const SEVERITY_ORDER: Record<string, number> = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
-const SEVERITY_COLORS: Record<string, string> = {
-  CRITICAL: "bg-red-500/10 text-red-400 border-red-500/20",
-  HIGH: "bg-orange-500/10 text-orange-400 border-orange-500/20",
-  MEDIUM: "bg-yellow-500/10 text-yellow-400 border-yellow-500/20",
-  LOW: "bg-muted text-muted-foreground border-border",
-};
-const PLATFORM_LABELS: Record<string, string> = {
-  chatgpt: "ChatGPT",
-  perplexity: "Perplexity",
-  google_aio: "Google AI Overviews",
-  gemini: "Gemini",
-  bing_copilot: "Bing Copilot",
-};
 
 export default function AuditResultPage() {
   const { getToken } = useAuth();

@@ -61,6 +61,35 @@ export const GEO_SCORE_COLORS = {
   poor: { min: 0, color: "oklch(0.65 0.22 27)", label: "Poor" },
 } as const;
 
+export const AUDIT_STATUS_VARIANTS: Record<string, string> = {
+  completed: "text-geo-success border-geo-success/30 bg-geo-success/10",
+  running: "text-primary border-primary/30 bg-primary/10",
+  pending: "text-geo-warning border-geo-warning/30 bg-geo-warning/10",
+  failed: "text-destructive border-destructive/30 bg-destructive/10",
+};
+
+export const SEVERITY_ORDER: Record<string, number> = {
+  CRITICAL: 0,
+  HIGH: 1,
+  MEDIUM: 2,
+  LOW: 3,
+};
+
+export const SEVERITY_COLORS: Record<string, string> = {
+  CRITICAL: "bg-red-500/10 text-red-400 border-red-500/20",
+  HIGH: "bg-orange-500/10 text-orange-400 border-orange-500/20",
+  MEDIUM: "bg-yellow-500/10 text-yellow-400 border-yellow-500/20",
+  LOW: "bg-muted text-muted-foreground border-border",
+};
+
+export const PLATFORM_LABELS: Record<string, string> = {
+  chatgpt: "ChatGPT",
+  perplexity: "Perplexity",
+  google_aio: "Google AI Overviews",
+  gemini: "Gemini",
+  bing_copilot: "Bing Copilot",
+};
+
 export function getScoreColor(score: number) {
   if (score >= 75) return GEO_SCORE_COLORS.excellent;
   if (score >= 50) return GEO_SCORE_COLORS.good;

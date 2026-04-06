@@ -8,18 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getScoreColor } from "@/lib/constants";
+import { getScoreColor, AUDIT_STATUS_VARIANTS } from "@/lib/constants";
 import Link from "next/link";
 import { Play, Trash2, Globe, ArrowLeft, History, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-
-const statusVariants: Record<string, string> = {
-  completed: "text-geo-success border-geo-success/30 bg-geo-success/10",
-  running: "text-primary border-primary/30 bg-primary/10",
-  pending: "text-geo-warning border-geo-warning/30 bg-geo-warning/10",
-  failed: "text-destructive border-destructive/30 bg-destructive/10",
-};
 
 export default function ProjectPage() {
   const { getToken } = useAuth();
@@ -209,7 +202,7 @@ export default function ProjectPage() {
                         variant="outline"
                         className={cn(
                           "text-[10px] px-1.5 py-0 capitalize border",
-                          statusVariants[audit.status] ?? ""
+                          AUDIT_STATUS_VARIANTS[audit.status] ?? ""
                         )}
                       >
                         {audit.status}

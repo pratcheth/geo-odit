@@ -6,17 +6,10 @@ import { api } from "@/lib/api-client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getScoreColor } from "@/lib/constants";
+import { getScoreColor, AUDIT_STATUS_VARIANTS } from "@/lib/constants";
 import Link from "next/link";
 import { Activity, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-
-const statusVariants: Record<string, string> = {
-  completed: "text-geo-success border-geo-success/30 bg-geo-success/10",
-  running: "text-primary border-primary/30 bg-primary/10",
-  pending: "text-geo-warning border-geo-warning/30 bg-geo-warning/10",
-  failed: "text-destructive border-destructive/30 bg-destructive/10",
-};
 
 export function RecentAudits() {
   const { getToken } = useAuth();
@@ -110,7 +103,7 @@ export function RecentAudits() {
                   )}
                   <Badge
                     variant="outline"
-                    className={`text-[10px] px-1.5 py-0 capitalize border ${statusVariants[audit.status] ?? ""}`}
+                    className={`text-[10px] px-1.5 py-0 capitalize border ${AUDIT_STATUS_VARIANTS[audit.status] ?? ""}`}
                   >
                     {audit.status}
                   </Badge>

@@ -1,19 +1,11 @@
 "use client";
 
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, Cell } from "recharts";
-import { getScoreColor } from "@/lib/constants";
+import { getScoreColor, PLATFORM_LABELS } from "@/lib/constants";
 
 interface PlatformBarChartProps {
   data: Record<string, number>;
 }
-
-const PLATFORM_LABELS: Record<string, string> = {
-  chatgpt: "ChatGPT",
-  perplexity: "Perplexity",
-  google_aio: "Google AIO",
-  gemini: "Gemini",
-  bing_copilot: "Bing Copilot",
-};
 
 const CustomTooltip = ({ active, payload }: any) => {
   if (active && payload && payload.length) {
