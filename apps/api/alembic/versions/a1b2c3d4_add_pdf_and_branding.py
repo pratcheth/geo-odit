@@ -9,6 +9,7 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
+from app.models.base import UUIDType
 
 
 revision: str = 'a1b2c3d4'
@@ -22,8 +23,8 @@ def upgrade() -> None:
     op.add_column('projects', sa.Column('branding_overrides', sa.JSON(), nullable=True))
     op.create_table(
         'branding_settings',
-        sa.Column('id', sa.String(36), primary_key=True),
-        sa.Column('user_id', sa.String(36), sa.ForeignKey('users.id'), unique=True, nullable=False, index=True),
+        sa.Column('id', UUIDType(), primary_key=True),
+        sa.Column('user_id', UUIDType(), sa.ForeignKey('users.id'), unique=True, nullable=False, index=True),
         sa.Column('company_name', sa.String(255), nullable=True),
         sa.Column('logo_path', sa.String(512), nullable=True),
         sa.Column('primary_color', sa.String(7), nullable=True),
