@@ -154,3 +154,52 @@ async def test_download_report_404_when_not_generated(starter_client: AsyncClien
         f"/api/v1/projects/{starter_project.id}/audits/{starter_audit.id}/report"
     )
     assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_full_pdf_flow_regenerate_then_download(starter_client, starter_audit, starter_project, tmp_path):
+    """Integration: regenerate → download → verify PDF content."""
+    with patch("app.services.report_service.settings") as mock_settings:
+        mock_settings.data_dir = str(tmp_path)
+
+        # Regenerate
+        regen_resp = await starter_client.post(
+            f"/api/v1/projects/{starter_project.id}/audits/{starter_audit.id}/report/regenerate"
+        )
+        assert regen_resp.status_code == 200
+        pdf_path = regen_resp.json()["pdf_path"]
+        assert pdf_path.endswith(".pdf")
+
+        # Download
+        dl_resp = await starter_client.get(
+            f"/api/v1/projects/{starter_project.id}/audits/{starter_audit.id}/report"
+        )
+        assert dl_resp.status_code == 200
+        assert dl_resp.headers["content-type"] == "application/pdf"
+        assert len(dl_resp.content) > 1000
+
+        # Verify PDF on disk
+        import os
+        abs_path = os.path.join(str(tmp_path), pdf_path)
+        assert os.path.exists(abs_path)
+        with open(abs_path, "rb") as f:
+            assert f.read(5) == b"%PDF-"
+
+
+@pytest.mark.asyncio
+async def test_regenerate_pending_audit_fails(starter_client, starter_project, db_session, starter_user):
+    pending_audit = Audit(
+        user_id=starter_user.id,
+        project_id=starter_project.id,
+        url="https://starter.com/pending",
+        status=AuditStatus.pending,
+    )
+    db_session.add(pending_audit)
+    await db_session.commit()
+    await db_session.refresh(pending_audit)
+
+    response = await starter_client.post(
+        f"/api/v1/projects/{starter_project.id}/audits/{pending_audit.id}/report/regenerate"
+    )
+    assert response.status_code == 400
+    assert "completed" in response.json()["detail"].lower()
