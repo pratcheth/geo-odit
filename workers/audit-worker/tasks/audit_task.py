@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import sys
+from datetime import datetime
 
 import redis
 from sqlalchemy import create_engine, text
@@ -16,6 +17,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "pa
 from celery_config import app
 from geo_core.engine import GeoEngine
 from geo_core.models import GeoResult
+from geo_core.pdf import generate_report
 
 DATABASE_URL = os.getenv("DATABASE_URL", "").replace("+asyncpg", "")
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
@@ -102,6 +104,68 @@ def run_audit(self, audit_id: str, url: str, user_id: str, project_id: str):
                 },
             )
             conn.commit()
+
+        # Generate PDF report
+        try:
+            with db_engine.connect() as conn:
+                plan_row = conn.execute(
+                    text("SELECT plan FROM users WHERE id = :id"),
+                    {"id": user_id},
+                ).fetchone()
+
+            if plan_row and plan_row[0] != "free":
+                audit_data = {
+                    "url": url,
+                    "geo_score": result.geo_score,
+                    "citability_score": result.citability_score,
+                    "brand_score": result.brand_score,
+                    "eeat_score": result.eeat_score,
+                    "technical_score": result.technical_score,
+                    "schema_score": result.schema_score,
+                    "platform_score": result.platform_score,
+                    "business_type": result.business_type,
+                    "completed_at": datetime.now().isoformat(),
+                    "platform_breakdown": result.platform_breakdown or {},
+                    "score_breakdown": result.score_breakdown or {},
+                    "benchmark_context": result.benchmark_context or {},
+                    "issues": [dataclasses.asdict(i) for i in result.issues],
+                    "action_plan": [dataclasses.asdict(a) for a in result.action_plan],
+                }
+
+                branding = {}
+                if plan_row[0] == "agency":
+                    with db_engine.connect() as conn:
+                        brand_row = conn.execute(
+                            text("SELECT company_name, logo_path, primary_color, footer_text FROM branding_settings WHERE user_id = :uid"),
+                            {"uid": user_id},
+                        ).fetchone()
+                    if brand_row:
+                        branding = {
+                            "company_name": brand_row[0],
+                            "logo_path": brand_row[1],
+                            "primary_color": brand_row[2],
+                            "footer_text": brand_row[3],
+                        }
+
+                pdf_bytes = generate_report(audit_data, branding)
+
+                data_dir = os.getenv("DATA_DIR", "/data")
+                relative_path = f"reports/{user_id}/{audit_id}.pdf"
+                abs_path = os.path.join(data_dir, relative_path)
+                os.makedirs(os.path.dirname(abs_path), exist_ok=True)
+                with open(abs_path, "wb") as f:
+                    f.write(pdf_bytes)
+
+                with db_engine.connect() as conn:
+                    conn.execute(
+                        text("UPDATE audits SET pdf_path = :path WHERE id = :id"),
+                        {"path": relative_path, "id": audit_id},
+                    )
+                    conn.commit()
+
+                logger.info("PDF generated: audit_id=%s path=%s", audit_id, relative_path)
+        except Exception as pdf_exc:
+            logger.warning("PDF generation failed (non-fatal): audit_id=%s error=%s", audit_id, pdf_exc)
 
         logger.info("Audit completed: audit_id=%s geo_score=%s", audit_id, result.geo_score)
         publish_progress(audit_id, "complete", "completed")

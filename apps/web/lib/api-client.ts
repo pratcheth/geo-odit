@@ -1,4 +1,4 @@
-import type { Project, Audit, AuditDetail, Usage, CheckoutResponse } from "./types";
+import type { Project, Audit, AuditDetail, Usage, CheckoutResponse, BrandingSettings } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -77,6 +77,27 @@ class ApiClient {
     return this.fetch<AuditDetail>(`/api/v1/projects/${projectId}/audits/${auditId}`, { token });
   }
 
+  async downloadReport(token: string, projectId: string, auditId: string): Promise<Blob> {
+    const response = await fetch(
+      `${this.baseUrl}/api/v1/projects/${projectId}/audits/${auditId}/report`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    );
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ detail: "Request failed" }));
+      throw new Error(error.detail || `HTTP ${response.status}`);
+    }
+    return response.blob();
+  }
+
+  async regenerateReport(token: string, projectId: string, auditId: string) {
+    return this.fetch<{ status: string; pdf_path: string }>(
+      `/api/v1/projects/${projectId}/audits/${auditId}/report/regenerate`,
+      { method: "POST", token }
+    );
+  }
+
   async getRecentAudits(token: string) {
     return this.fetch<Audit[]>("/api/v1/audits/recent", { token });
   }
@@ -92,6 +113,34 @@ class ApiClient {
       body: JSON.stringify({ plan }),
       token,
     });
+  }
+
+  // Branding
+  async getBranding(token: string) {
+    return this.fetch<BrandingSettings>("/api/v1/branding", { token });
+  }
+
+  async updateBranding(token: string, data: Partial<BrandingSettings>) {
+    return this.fetch<BrandingSettings>("/api/v1/branding", {
+      method: "PUT",
+      body: JSON.stringify(data),
+      token,
+    });
+  }
+
+  async uploadLogo(token: string, file: File) {
+    const formData = new FormData();
+    formData.append("file", file);
+    const response = await fetch(`${this.baseUrl}/api/v1/branding/logo`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ detail: "Upload failed" }));
+      throw new Error(error.detail || `HTTP ${response.status}`);
+    }
+    return response.json() as Promise<{ logo_path: string }>;
   }
 }
 

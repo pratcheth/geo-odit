@@ -22,3 +22,4 @@ class User(BaseModel):
     projects = relationship("Project", back_populates="user", cascade="all, delete-orphan")
     subscription = relationship("Subscription", back_populates="user", uselist=False)
     audits = relationship("Audit", back_populates="user")
+    branding_settings = relationship("BrandingSettings", back_populates="user", uselist=False)

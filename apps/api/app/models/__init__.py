@@ -4,6 +4,7 @@ from app.models.subscription import Subscription, SubscriptionStatus
 from app.models.project import Project
 from app.models.audit import Audit, AuditStatus
 from app.models.audit_detail import AuditDetail, AuditCategory
+from app.models.branding_settings import BrandingSettings
 
 __all__ = [
     "Base", "BaseModel",
@@ -12,4 +13,5 @@ __all__ = [
     "Project",
     "Audit", "AuditStatus",
     "AuditDetail", "AuditCategory",
+    "BrandingSettings",
 ]

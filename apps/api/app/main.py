@@ -59,7 +59,7 @@ async def health():
     return {"status": "ok"}
 
 
-from app.routers import projects, audits, auth, billing
+from app.routers import projects, audits, auth, billing, branding, reports
 from app.websockets import audit_progress
 
 app.include_router(projects.router)
@@ -67,3 +67,5 @@ app.include_router(audits.router)
 app.include_router(auth.router)
 app.include_router(billing.router)
 app.include_router(audit_progress.router)
+app.include_router(branding.router)
+app.include_router(reports.router)

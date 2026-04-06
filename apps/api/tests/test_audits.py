@@ -53,8 +53,8 @@ async def test_get_audit_result(client: AsyncClient, project: Project, db_sessio
     audit = Audit(
         user_id=project.user_id, project_id=project.id,
         url="https://test.com", status=AuditStatus.completed,
-        geo_score=75.0, citability_score=80.0, crawler_score=90.0,
-        brand_score=50.0, content_quality_score=70.0,
+        geo_score=75.0, citability_score=80.0, technical_score=90.0,
+        brand_score=50.0, eeat_score=70.0,
         results={"test": True},
     )
     db_session.add(audit)

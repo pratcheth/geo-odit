@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     stripe_price_agency: str = ""
     app_url: str = "http://localhost:3000"
     cors_origins: str = "http://localhost:3000"
+    data_dir: str = "/data"
 
     @property
     def cors_origin_list(self) -> list[str]:

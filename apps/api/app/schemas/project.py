@@ -1,6 +1,7 @@
 import re
 import uuid
 from datetime import datetime
+from typing import Optional
 
 from pydantic import BaseModel, field_validator
 
@@ -30,5 +31,6 @@ class ProjectResponse(BaseModel):
     domain: str
     created_at: datetime
     updated_at: datetime
+    branding_overrides: Optional[dict] = None
 
     model_config = {"from_attributes": True}
