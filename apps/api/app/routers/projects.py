@@ -11,6 +11,8 @@ from app.schemas.project import ProjectCreate, ProjectResponse
 from app.schemas.audit import AuditCreate, AuditResponse, AuditDetailResponse
 from app.services import project_service
 from app.services import audit_service
+from app.schemas.branding import BrandingUpdate
+from app.services import branding_service
 
 limiter = Limiter(key_func=get_remote_address)
 
@@ -92,3 +94,27 @@ async def get_audit(
     db: AsyncSession = Depends(get_db),
 ):
     return await audit_service.get_audit(db, user, str(project_id), str(audit_id))
+
+
+@router.put("/{project_id}/branding")
+async def update_project_branding(
+    project_id: uuid.UUID,
+    data: BrandingUpdate,
+    user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+):
+    branding_service._require_agency(user)
+    project = await project_service.get_project(db, user, str(project_id))
+    overrides = project.branding_overrides or {}
+    if data.company_name is not None:
+        overrides["company_name"] = data.company_name
+    if data.primary_color is not None:
+        overrides["primary_color"] = data.primary_color
+    if data.footer_text is not None:
+        overrides["footer_text"] = data.footer_text
+    project.branding_overrides = overrides
+    from sqlalchemy.orm.attributes import flag_modified
+    flag_modified(project, "branding_overrides")
+    await db.commit()
+    await db.refresh(project)
+    return project
