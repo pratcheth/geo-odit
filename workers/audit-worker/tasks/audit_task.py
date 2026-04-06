@@ -1,10 +1,14 @@
 import asyncio
 import json
+import logging
 import os
 import sys
 
 import redis
 from sqlalchemy import create_engine, text
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+logger = logging.getLogger(__name__)
 
 # Add geo-core package to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "..", "packages", "geo-core"))
@@ -27,6 +31,7 @@ def publish_progress(audit_id: str, step: str, status: str) -> None:
 @app.task(bind=True, name="tasks.run_audit")
 def run_audit(self, audit_id: str, url: str, user_id: str, project_id: str):
     """Execute a GEO audit using the 6-dimension engine."""
+    logger.info("Audit started: audit_id=%s url=%s user_id=%s project_id=%s", audit_id, url, user_id, project_id)
     db_engine = create_engine(DATABASE_URL)
 
     with db_engine.connect() as conn:
@@ -36,6 +41,7 @@ def run_audit(self, audit_id: str, url: str, user_id: str, project_id: str):
         )
         conn.commit()
 
+    logger.info("Audit marked as running: audit_id=%s", audit_id)
     publish_progress(audit_id, "discovery", "running")
 
     def on_progress(step: str, status: str) -> None:
@@ -46,6 +52,7 @@ def run_audit(self, audit_id: str, url: str, user_id: str, project_id: str):
         result: GeoResult = asyncio.run(geo_engine.run(url, on_progress=on_progress))
 
         if result.error:
+            logger.error("Audit failed with engine error: audit_id=%s error=%s", audit_id, result.error)
             with db_engine.connect() as conn:
                 conn.execute(
                     text("""UPDATE audits SET status = 'failed', error_message = :error,
@@ -96,10 +103,12 @@ def run_audit(self, audit_id: str, url: str, user_id: str, project_id: str):
             )
             conn.commit()
 
+        logger.info("Audit completed: audit_id=%s geo_score=%s", audit_id, result.geo_score)
         publish_progress(audit_id, "complete", "completed")
         return {"status": "completed", "geo_score": result.geo_score}
 
     except Exception as exc:
+        logger.error("Audit task raised an exception: audit_id=%s", audit_id, exc_info=True)
         with db_engine.connect() as conn:
             conn.execute(
                 text("""UPDATE audits SET status = 'failed', error_message = :error,

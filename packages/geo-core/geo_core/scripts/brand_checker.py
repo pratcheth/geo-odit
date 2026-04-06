@@ -1,7 +1,11 @@
+import logging
+
 import aiohttp
 
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; GeoSEOBot/1.0)"}
+
+logger = logging.getLogger(__name__)
 
 
 def _extract_brand(url: str) -> str:
@@ -30,8 +34,10 @@ async def check_brand(url: str, timeout: int = 10) -> dict:
                 if resp.status == 200:
                     data = await resp.json()
                     results["wikipedia_found"] = len(data.get("query", {}).get("search", [])) > 0
-        except Exception:
-            pass
+        except aiohttp.ClientError as exc:
+            logger.warning("Wikipedia check failed for brand %r: %s", brand, exc)
+        except Exception as exc:
+            logger.error("Unexpected error during Wikipedia check for brand %r", brand, exc_info=exc)
 
         try:
             reddit_url = f"https://www.reddit.com/search.json?q={brand}&limit=10"
@@ -39,15 +45,19 @@ async def check_brand(url: str, timeout: int = 10) -> dict:
                 if resp.status == 200:
                     data = await resp.json()
                     results["reddit_mentions"] = len(data.get("data", {}).get("children", []))
-        except Exception:
-            pass
+        except aiohttp.ClientError as exc:
+            logger.warning("Reddit check failed for brand %r: %s", brand, exc)
+        except Exception as exc:
+            logger.error("Unexpected error during Reddit check for brand %r", brand, exc_info=exc)
 
         try:
             yt_url = f"https://www.youtube.com/@{brand}"
             async with session.get(yt_url, timeout=aiohttp.ClientTimeout(total=timeout)) as resp:
                 results["youtube_channel"] = resp.status == 200
-        except Exception:
-            pass
+        except aiohttp.ClientError as exc:
+            logger.warning("YouTube check failed for brand %r: %s", brand, exc)
+        except Exception as exc:
+            logger.error("Unexpected error during YouTube check for brand %r", brand, exc_info=exc)
 
         try:
             llms_url = f"{base_url}/llms.txt"
@@ -55,7 +65,9 @@ async def check_brand(url: str, timeout: int = 10) -> dict:
                 if resp.status == 200:
                     content = await resp.text()
                     results["llms_txt"] = {"found": True, "content": content[:2000]}
-        except Exception:
-            pass
+        except aiohttp.ClientError as exc:
+            logger.warning("llms.txt fetch failed for %r: %s", base_url, exc)
+        except Exception as exc:
+            logger.error("Unexpected error fetching llms.txt for %r", base_url, exc_info=exc)
 
     return results

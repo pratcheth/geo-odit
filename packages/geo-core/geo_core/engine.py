@@ -1,7 +1,10 @@
 import asyncio
+import logging
 import aiohttp
 from urllib.parse import urlparse
 from typing import Callable, Optional
+
+logger = logging.getLogger(__name__)
 
 from geo_core.models import GeoResult, Issue, Action
 from geo_core.claude_runner import run_agent
@@ -25,8 +28,10 @@ async def fetch_robots_txt(url: str, timeout: int = 10) -> Optional[str]:
             async with session.get(robots_url, timeout=aiohttp.ClientTimeout(total=timeout)) as resp:
                 if resp.status == 200:
                     return await resp.text()
-    except Exception:
-        pass
+    except aiohttp.ClientError as exc:
+        logger.warning("Could not fetch robots.txt from %s: %s", robots_url, exc)
+    except Exception as exc:
+        logger.error("Unexpected error fetching robots.txt from %s", robots_url, exc_info=exc)
     return None
 
 
