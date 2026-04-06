@@ -67,6 +67,7 @@ _PLATFORM_LABEL_MAP = {
     "google_aio": "Google AI Overviews",
     "gemini": "Gemini",
     "bing_copilot": "Bing Copilot",
+    "claude": "Claude",
 }
 
 _SCORE_LEGEND = [
