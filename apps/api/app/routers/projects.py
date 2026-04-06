@@ -1,6 +1,8 @@
 import uuid
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -9,6 +11,8 @@ from app.schemas.project import ProjectCreate, ProjectResponse
 from app.schemas.audit import AuditCreate, AuditResponse, AuditDetailResponse
 from app.services import project_service
 from app.services import audit_service
+
+limiter = Limiter(key_func=get_remote_address)
 
 router = APIRouter(prefix="/api/v1/projects", tags=["projects"])
 
@@ -64,7 +68,9 @@ async def list_project_audits(
     response_model=AuditResponse,
     status_code=status.HTTP_201_CREATED,
 )
+@limiter.limit("10/minute")
 async def create_audit(
+    request: Request,
     project_id: uuid.UUID,
     data: AuditCreate,
     user: CurrentUser,
