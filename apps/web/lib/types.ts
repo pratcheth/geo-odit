@@ -25,6 +25,7 @@ export interface Audit {
   error_message: string | null;
   created_at: string;
   completed_at: string | null;
+  pdf_path: string | null;
 }
 
 export interface AuditDetail extends Audit {

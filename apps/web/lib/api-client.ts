@@ -77,6 +77,27 @@ class ApiClient {
     return this.fetch<AuditDetail>(`/api/v1/projects/${projectId}/audits/${auditId}`, { token });
   }
 
+  async downloadReport(token: string, projectId: string, auditId: string): Promise<Blob> {
+    const response = await fetch(
+      `${this.baseUrl}/api/v1/projects/${projectId}/audits/${auditId}/report`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    );
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ detail: "Request failed" }));
+      throw new Error(error.detail || `HTTP ${response.status}`);
+    }
+    return response.blob();
+  }
+
+  async regenerateReport(token: string, projectId: string, auditId: string) {
+    return this.fetch<{ status: string; pdf_path: string }>(
+      `/api/v1/projects/${projectId}/audits/${auditId}/report/regenerate`,
+      { method: "POST", token }
+    );
+  }
+
   async getRecentAudits(token: string) {
     return this.fetch<Audit[]>("/api/v1/audits/recent", { token });
   }

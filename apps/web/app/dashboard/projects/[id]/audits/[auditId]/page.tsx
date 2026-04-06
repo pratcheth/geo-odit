@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SEVERITY_ORDER, SEVERITY_COLORS, PLATFORM_LABELS } from "@/lib/constants";
 import { ArrowLeft, AlertTriangle } from "lucide-react";
+import { PdfDownloadButton } from "@/components/dashboard/pdf-download-button";
 
 export default function AuditResultPage() {
   const { getToken } = useAuth();
@@ -149,6 +150,15 @@ export default function AuditResultPage() {
         {audit.business_type && (
           <Badge variant="outline" className="mt-2 text-xs">{audit.business_type}</Badge>
         )}
+      </div>
+
+      {/* PDF Download */}
+      <div className="flex justify-end">
+        <PdfDownloadButton
+          projectId={projectId}
+          auditId={auditId}
+          hasPdf={!!audit.pdf_path}
+        />
       </div>
 
       {/* Hero GEO Score */}
