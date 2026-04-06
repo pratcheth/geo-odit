@@ -12,7 +12,7 @@ HEADERS = {
 async def fetch_page(url: str, timeout: int = 30) -> dict:
     """Fetch page HTML and extract structured context for Claude agents."""
     async with aiohttp.ClientSession(headers=HEADERS) as session:
-        async with session.get(url, timeout=aiohttp.ClientTimeout(total=timeout), ssl=False) as resp:
+        async with session.get(url, timeout=aiohttp.ClientTimeout(total=timeout)) as resp:
             html = await resp.text(errors="replace")
             headers = dict(resp.headers)
 
