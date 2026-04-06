@@ -5,7 +5,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://geoseo:geoseo_dev@localhost:5432/geoseo"
     redis_url: str = "redis://localhost:6379/0"
     clerk_secret_key: str = ""
-    clerk_jwks_url: str = "https://api.clerk.com/.well-known/jwks.json"
+    clerk_jwks_url: str = ""
     clerk_webhook_secret: str = ""
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""

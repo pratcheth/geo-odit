@@ -1,6 +1,5 @@
 import logging
 import time
-import uuid
 from typing import Annotated
 
 import httpx
@@ -16,8 +15,6 @@ from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
-CLERK_ISSUER_PREFIX = "https://clerk."
-
 # In-memory JWKS cache
 _jwks_cache: dict | None = None
 _jwks_cache_expiry: float = 0.0
@@ -28,16 +25,31 @@ async def _fetch_jwks() -> dict:
     """Fetch Clerk JWKS public keys with caching."""
     global _jwks_cache, _jwks_cache_expiry
 
+    if not settings.clerk_jwks_url:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="clerk_jwks_url is not configured",
+        )
+
     now = time.monotonic()
     if _jwks_cache is not None and now < _jwks_cache_expiry:
         return _jwks_cache
 
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        resp = await client.get(settings.clerk_jwks_url)
-        resp.raise_for_status()
-        _jwks_cache = resp.json()
-        _jwks_cache_expiry = now + _JWKS_CACHE_TTL
-        return _jwks_cache
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(settings.clerk_jwks_url)
+            resp.raise_for_status()
+            _jwks_cache = resp.json()
+            _jwks_cache_expiry = now + _JWKS_CACHE_TTL
+            return _jwks_cache
+    except (httpx.HTTPError, Exception) as exc:
+        if _jwks_cache is not None:
+            logger.warning("JWKS fetch failed, returning stale cache: %s", exc)
+            return _jwks_cache
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication service unavailable",
+        )
 
 
 def _find_key_by_kid(jwks: dict, kid: str) -> dict | None:
@@ -79,7 +91,8 @@ def _decode_token(token: str, jwks: dict) -> dict:
             algorithms=["RS256"],
             options={"verify_aud": False},
         )
-    except JWTError:
+    except JWTError as exc:
+        logger.warning("JWT verification failed: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token",
