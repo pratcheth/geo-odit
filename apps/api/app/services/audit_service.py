@@ -47,12 +47,14 @@ async def create_audit(
 
 
 async def list_project_audits(
-    db: AsyncSession, user: User, project_id: str
+    db: AsyncSession, user: User, project_id: str, limit: int = 50, offset: int = 0
 ) -> list[Audit]:
     result = await db.execute(
         select(Audit)
         .where(Audit.project_id == project_id, Audit.user_id == user.id)
         .order_by(Audit.created_at.desc())
+        .limit(limit)
+        .offset(offset)
     )
     return list(result.scalars().all())
 

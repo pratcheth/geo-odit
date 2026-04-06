@@ -41,9 +41,9 @@ async def create_project(db: AsyncSession, user: User, data: ProjectCreate) -> P
     return project
 
 
-async def list_projects(db: AsyncSession, user: User) -> list[Project]:
+async def list_projects(db: AsyncSession, user: User, limit: int = 50, offset: int = 0) -> list[Project]:
     result = await db.execute(
-        select(Project).where(Project.user_id == user.id).order_by(Project.created_at.desc())
+        select(Project).where(Project.user_id == user.id).order_by(Project.created_at.desc()).limit(limit).offset(offset)
     )
     return list(result.scalars().all())
 

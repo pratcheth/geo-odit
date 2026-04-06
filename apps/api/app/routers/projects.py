@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,8 +30,10 @@ async def create_project(
 async def list_projects(
     user: CurrentUser,
     db: AsyncSession = Depends(get_db),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
 ):
-    return await project_service.list_projects(db, user)
+    return await project_service.list_projects(db, user, limit=limit, offset=offset)
 
 
 @router.get("/{project_id}", response_model=ProjectResponse)
@@ -57,10 +59,12 @@ async def list_project_audits(
     project_id: uuid.UUID,
     user: CurrentUser,
     db: AsyncSession = Depends(get_db),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
 ):
     # Verify project ownership
     await project_service.get_project(db, user, str(project_id))
-    return await audit_service.list_project_audits(db, user, str(project_id))
+    return await audit_service.list_project_audits(db, user, str(project_id), limit=limit, offset=offset)
 
 
 @router.post(

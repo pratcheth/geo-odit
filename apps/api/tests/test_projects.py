@@ -83,3 +83,20 @@ async def test_project_limit_free_plan(client: AsyncClient):
     })
     assert response.status_code == 403
     assert "limit" in response.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_list_projects_pagination(client: AsyncClient, db_session, test_user):
+    from app.models.project import Project
+    for i in range(5):
+        p = Project(user_id=test_user.id, name=f"Site {i}", domain=f"site{i}.com")
+        db_session.add(p)
+    await db_session.commit()
+
+    response = await client.get("/api/v1/projects?limit=2")
+    assert response.status_code == 200
+    assert len(response.json()) == 2
+
+    response = await client.get("/api/v1/projects?limit=2&offset=2")
+    assert response.status_code == 200
+    assert len(response.json()) == 2
