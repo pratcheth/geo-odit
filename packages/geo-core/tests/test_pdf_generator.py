@@ -157,3 +157,50 @@ def test_generate_report_with_empty_issues():
     audit_data["action_plan"] = []
     pdf_bytes = generate_report(audit_data, {})
     assert pdf_bytes[:5] == b"%PDF-"
+
+
+def test_generate_report_from_geo_result_dict():
+    """Simulate what the worker will do: convert GeoResult to dict and generate PDF."""
+    import dataclasses
+    import json
+    from geo_core.models import GeoResult, Issue, Action
+    from geo_core.pdf import generate_report
+
+    result = GeoResult(
+        url="https://example.com",
+        business_type="SaaS",
+        geo_score=68.5,
+        citability_score=72.0,
+        brand_score=55.0,
+        eeat_score=70.0,
+        technical_score=80.0,
+        schema_score=45.0,
+        platform_score=65.0,
+        platform_breakdown={"chatgpt": 72, "perplexity": 65},
+        issues=[Issue("schema", "CRITICAL", "No JSON-LD", "Missing structured data", "Add schema")],
+        action_plan=[Action("high", "Add Schema", "Improves citations", ["Add JSON-LD", "Validate"])],
+        score_breakdown={"citability": {"density": {"score": 8, "max": 10}}},
+        benchmark_context={"citability": "72 vs 65 avg"},
+    )
+
+    result_dict = json.loads(json.dumps(dataclasses.asdict(result), default=str))
+    audit_data = {
+        "url": result.url,
+        "geo_score": result.geo_score,
+        "citability_score": result.citability_score,
+        "brand_score": result.brand_score,
+        "eeat_score": result.eeat_score,
+        "technical_score": result.technical_score,
+        "schema_score": result.schema_score,
+        "platform_score": result.platform_score,
+        "business_type": result.business_type,
+        "completed_at": "2026-04-06T12:00:00",
+        "platform_breakdown": result.platform_breakdown,
+        "score_breakdown": result.score_breakdown,
+        "benchmark_context": result.benchmark_context,
+        "issues": result_dict["issues"],
+        "action_plan": result_dict["action_plan"],
+    }
+
+    pdf_bytes = generate_report(audit_data, {})
+    assert pdf_bytes[:5] == b"%PDF-"
