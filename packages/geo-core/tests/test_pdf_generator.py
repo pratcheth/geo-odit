@@ -55,3 +55,38 @@ def test_bar_chart_returns_drawing():
     drawing = build_platform_bar_chart(platforms)
     assert isinstance(drawing, Drawing)
     assert drawing.height > 0
+
+
+from reportlab.platypus import Flowable
+
+
+def test_build_cover_returns_flowables():
+    from geo_core.pdf.sections import build_cover
+    branding = {
+        "company_name": "Test Agency",
+        "primary_color": "#2563eb",
+        "footer_text": "Test Footer",
+        "logo_path": None,
+    }
+    audit_data = {
+        "url": "https://example.com",
+        "geo_score": 72.0,
+        "business_type": "SaaS",
+        "completed_at": "2026-04-06T12:00:00Z",
+    }
+    flowables = build_cover(audit_data, branding)
+    assert isinstance(flowables, list)
+    assert len(flowables) > 0
+    for f in flowables:
+        assert isinstance(f, Flowable)
+
+
+def test_build_issues_table_returns_flowables():
+    from geo_core.pdf.sections import build_issues_section
+    issues = [
+        {"severity": "CRITICAL", "category": "citability", "title": "No structured data", "description": "Page has no JSON-LD.", "fix": "Add Article schema."},
+        {"severity": "LOW", "category": "brand", "title": "No Wikipedia page", "description": "Brand not on Wikipedia.", "fix": "Create Wikipedia article."},
+    ]
+    flowables = build_issues_section(issues)
+    assert isinstance(flowables, list)
+    assert len(flowables) > 0
