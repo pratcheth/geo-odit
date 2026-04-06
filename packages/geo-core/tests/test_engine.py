@@ -62,7 +62,7 @@ MOCK_SCHEMA_RESPONSE = {
 MOCK_PLATFORM_RESPONSE = {
     "platform_score": 50,
     "platform_breakdown": {
-        "google_aio": 55, "chatgpt": 45, "perplexity": 50, "gemini": 40, "bing_copilot": 60
+        "google_aio": 55, "chatgpt": 45, "perplexity": 50, "gemini": 40, "bing_copilot": 60, "claude": 52
     },
     "score_breakdown": {"chatgpt_readiness": {"score": 9, "max": 20, "note": "no Wikipedia"}},
     "benchmark_context": {"platform": "50 — average"},

@@ -88,6 +88,7 @@ export const PLATFORM_LABELS: Record<string, string> = {
   google_aio: "Google AI Overviews",
   gemini: "Gemini",
   bing_copilot: "Bing Copilot",
+  claude: "Claude",
 };
 
 export function getScoreColor(score: number) {
