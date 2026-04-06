@@ -90,3 +90,70 @@ def test_build_issues_table_returns_flowables():
     flowables = build_issues_section(issues)
     assert isinstance(flowables, list)
     assert len(flowables) > 0
+
+
+import io
+
+
+def _make_audit_data() -> dict:
+    """Build a realistic audit data dict for testing."""
+    return {
+        "url": "https://example.com",
+        "geo_score": 68.5,
+        "citability_score": 72.0,
+        "brand_score": 55.0,
+        "eeat_score": 70.0,
+        "technical_score": 80.0,
+        "schema_score": 45.0,
+        "platform_score": 65.0,
+        "business_type": "SaaS",
+        "completed_at": "2026-04-06T12:00:00Z",
+        "platform_breakdown": {
+            "chatgpt": 72,
+            "perplexity": 65,
+            "google_aio": 58,
+            "gemini": 80,
+            "bing_copilot": 55,
+        },
+        "score_breakdown": {
+            "citability": {"factual_density": {"score": 8, "max": 10, "note": "Good"}},
+        },
+        "benchmark_context": {
+            "citability": "72 vs 65 avg for SaaS",
+            "brand": "55 vs 60 avg for SaaS",
+        },
+        "issues": [
+            {"severity": "CRITICAL", "category": "schema", "title": "No JSON-LD", "description": "No structured data found.", "fix": "Add Article schema."},
+            {"severity": "MEDIUM", "category": "brand", "title": "No Wikipedia page", "description": "Brand not on Wikipedia.", "fix": "Create Wikipedia article."},
+        ],
+        "action_plan": [
+            {"priority": "high", "title": "Add JSON-LD Schema", "impact": "Improves AI citation by 30%", "steps": ["Add Article schema", "Validate with Google Rich Results"]},
+            {"priority": "medium", "title": "Create Wikipedia Article", "impact": "Boosts brand score", "steps": ["Draft notability sources", "Submit article"]},
+        ],
+    }
+
+
+def test_generate_report_returns_pdf_bytes():
+    from geo_core.pdf import generate_report
+    audit_data = _make_audit_data()
+    branding = {"company_name": "Test Agency", "primary_color": "#2563eb", "footer_text": "Test", "logo_path": None}
+    pdf_bytes = generate_report(audit_data, branding)
+    assert isinstance(pdf_bytes, bytes)
+    assert pdf_bytes[:5] == b"%PDF-"
+    assert len(pdf_bytes) > 1000
+
+
+def test_generate_report_default_branding():
+    from geo_core.pdf import generate_report
+    audit_data = _make_audit_data()
+    pdf_bytes = generate_report(audit_data, {})
+    assert pdf_bytes[:5] == b"%PDF-"
+
+
+def test_generate_report_with_empty_issues():
+    from geo_core.pdf import generate_report
+    audit_data = _make_audit_data()
+    audit_data["issues"] = []
+    audit_data["action_plan"] = []
+    pdf_bytes = generate_report(audit_data, {})
+    assert pdf_bytes[:5] == b"%PDF-"
