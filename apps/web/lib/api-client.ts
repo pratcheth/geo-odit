@@ -1,3 +1,5 @@
+import type { Project, Audit, AuditDetail, Usage, CheckoutResponse } from "./types";
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 interface FetchOptions extends RequestInit {
@@ -39,11 +41,11 @@ class ApiClient {
 
   // Projects
   async getProjects(token: string) {
-    return this.fetch<any[]>("/api/v1/projects", { token });
+    return this.fetch<Project[]>("/api/v1/projects", { token });
   }
 
   async createProject(token: string, data: { name: string; domain: string }) {
-    return this.fetch<any>("/api/v1/projects", {
+    return this.fetch<Project>("/api/v1/projects", {
       method: "POST",
       body: JSON.stringify(data),
       token,
@@ -51,7 +53,7 @@ class ApiClient {
   }
 
   async getProject(token: string, id: string) {
-    return this.fetch<any>(`/api/v1/projects/${id}`, { token });
+    return this.fetch<Project>(`/api/v1/projects/${id}`, { token });
   }
 
   async deleteProject(token: string, id: string) {
@@ -60,7 +62,7 @@ class ApiClient {
 
   // Audits
   async createAudit(token: string, projectId: string, url: string) {
-    return this.fetch<any>(`/api/v1/projects/${projectId}/audits`, {
+    return this.fetch<Audit>(`/api/v1/projects/${projectId}/audits`, {
       method: "POST",
       body: JSON.stringify({ url }),
       token,
@@ -68,24 +70,24 @@ class ApiClient {
   }
 
   async getProjectAudits(token: string, projectId: string) {
-    return this.fetch<any[]>(`/api/v1/projects/${projectId}/audits`, { token });
+    return this.fetch<Audit[]>(`/api/v1/projects/${projectId}/audits`, { token });
   }
 
   async getAudit(token: string, projectId: string, auditId: string) {
-    return this.fetch<any>(`/api/v1/projects/${projectId}/audits/${auditId}`, { token });
+    return this.fetch<AuditDetail>(`/api/v1/projects/${projectId}/audits/${auditId}`, { token });
   }
 
   async getRecentAudits(token: string) {
-    return this.fetch<any[]>("/api/v1/audits/recent", { token });
+    return this.fetch<Audit[]>("/api/v1/audits/recent", { token });
   }
 
   // Billing
   async getUsage(token: string) {
-    return this.fetch<any>("/api/v1/billing/usage", { token });
+    return this.fetch<Usage>("/api/v1/billing/usage", { token });
   }
 
   async createCheckout(token: string, plan: string) {
-    return this.fetch<{ checkout_url: string }>("/api/v1/billing/checkout-session", {
+    return this.fetch<CheckoutResponse>("/api/v1/billing/checkout-session", {
       method: "POST",
       body: JSON.stringify({ plan }),
       token,
