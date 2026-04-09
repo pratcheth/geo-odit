@@ -85,6 +85,7 @@ class AuditResponse(BaseModel):
     score_breakdown: Optional[dict] = None
     benchmark_context: Optional[dict] = None
     pdf_path: Optional[str] = None
+    failed_agents: Optional[list] = None
     error_message: Optional[str] = None
     created_at: datetime
     completed_at: Optional[datetime] = None

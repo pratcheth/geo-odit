@@ -1,10 +1,13 @@
 "use client";
 
 import { useAuth } from "@clerk/nextjs";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api-client";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+import { RefreshCw, Loader2 } from "lucide-react";
 import { GeoScoreCard } from "@/components/dashboard/geo-score-card";
 import { GeoRadarChart } from "@/components/charts/geo-radar-chart";
 import { PlatformBarChart } from "@/components/charts/platform-bar-chart";
@@ -15,14 +18,33 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SEVERITY_ORDER, SEVERITY_COLORS, PLATFORM_LABELS } from "@/lib/constants";
 import { ArrowLeft, AlertTriangle } from "lucide-react";
 import { PdfDownloadButton } from "@/components/dashboard/pdf-download-button";
+import { AuditProgress } from "@/components/audit/audit-progress";
 
 export default function AuditResultPage() {
   const { getToken } = useAuth();
+  const router = useRouter();
   const params = useParams();
   const projectId = params.id as string;
   const auditId = params.auditId as string;
   const [audit, setAudit] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRetrying, setIsRetrying] = useState(false);
+
+  async function handleRetry() {
+    setIsRetrying(true);
+    try {
+      const token = await getToken();
+      if (!token) return;
+      const updated = await api.retryAudit(token, auditId);
+      toast.success("Audit restarted");
+      // Update local state — the page will now render AuditProgress because status is pending
+      setAudit(updated);
+    } catch (e: any) {
+      toast.error(e.message || "Failed to retry audit");
+    } finally {
+      setIsRetrying(false);
+    }
+  }
 
   useEffect(() => {
     async function fetchAudit() {
@@ -91,12 +113,21 @@ export default function AuditResultPage() {
 
   if (audit.status === "pending" || audit.status === "running") {
     return (
-      <div className="flex items-center justify-center min-h-[40vh]">
-        <Card className="w-full max-w-md">
-          <CardContent className="py-12 text-center space-y-2">
-            <Badge variant="outline" className="capitalize">{audit.status}</Badge>
-            <p className="text-sm text-muted-foreground">Audit is still in progress…</p>
-          </CardContent>
+      <div className="mx-auto max-w-lg">
+        <Card>
+          <AuditProgress
+            auditId={auditId}
+            projectId={projectId}
+            onComplete={() => {
+              // Re-fetch the audit to get the final results
+              (async () => {
+                const token = await getToken();
+                if (!token) return;
+                const data = await api.getAudit(token, projectId, auditId);
+                setAudit(data);
+              })();
+            }}
+          />
         </Card>
       </div>
     );
@@ -151,6 +182,43 @@ export default function AuditResultPage() {
           <Badge variant="outline" className="mt-2 text-xs">{audit.business_type}</Badge>
         )}
       </div>
+
+      {/* Partial results warning */}
+      {audit.failed_agents && audit.failed_agents.length > 0 && (
+        <Card className="border-yellow-500/30 bg-yellow-500/5">
+          <CardContent className="py-4">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="h-5 w-5 shrink-0 text-yellow-500 mt-0.5" />
+              <div className="flex-1 space-y-2">
+                <div>
+                  <p className="font-semibold text-sm">Partial results</p>
+                  <p className="text-xs text-muted-foreground">
+                    {audit.failed_agents.length} of 5 AI agents failed due to transient API errors.
+                    The scores below for{" "}
+                    <span className="font-medium text-foreground">
+                      {audit.failed_agents.map((f: any) => f.dimension).join(", ")}
+                    </span>{" "}
+                    are incomplete. Retry to get a full audit.
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleRetry}
+                  disabled={isRetrying}
+                  className="gap-2"
+                >
+                  {isRetrying ? (
+                    <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Restarting…</>
+                  ) : (
+                    <><RefreshCw className="h-3.5 w-3.5" /> Retry audit</>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* PDF Download */}
       <div className="flex justify-end">

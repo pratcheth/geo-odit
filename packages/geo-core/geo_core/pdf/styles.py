@@ -1,13 +1,110 @@
+import logging
+import os
+from pathlib import Path
+
 from reportlab.lib import colors
 from reportlab.lib.colors import HexColor
 from reportlab.lib.enums import TA_LEFT, TA_CENTER, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+
+logger = logging.getLogger(__name__)
 
 # Page dimensions
 PAGE_WIDTH, PAGE_HEIGHT = A4
 MARGIN = 20 * mm
+
+
+# --- Unicode font registration ---
+#
+# ReportLab's built-in Helvetica is Latin-1 only and renders Cyrillic/Asian
+# characters as tofu boxes. Register a Unicode TTF at import time and expose
+# its family name via UNICODE_FONT. Tries common locations on Windows/Linux/
+# macOS; falls back to Helvetica (with a warning) if nothing is found.
+
+_FONT_CANDIDATES = [
+    # (family_name, normal, bold, italic, bolditalic) — all must exist
+    (
+        "UnicodeSans",
+        "C:/Windows/Fonts/DejaVuSans.ttf",
+        "C:/Windows/Fonts/DejaVuSans-Bold.ttf",
+        "C:/Windows/Fonts/DejaVuSans-Oblique.ttf",
+        "C:/Windows/Fonts/DejaVuSans-BoldOblique.ttf",
+    ),
+    (
+        "UnicodeSans",
+        "C:/Windows/Fonts/arial.ttf",
+        "C:/Windows/Fonts/arialbd.ttf",
+        "C:/Windows/Fonts/ariali.ttf",
+        "C:/Windows/Fonts/arialbi.ttf",
+    ),
+    (
+        "UnicodeSans",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Oblique.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf",
+    ),
+    (
+        "UnicodeSans",
+        "/Library/Fonts/Arial.ttf",
+        "/Library/Fonts/Arial Bold.ttf",
+        "/Library/Fonts/Arial Italic.ttf",
+        "/Library/Fonts/Arial Bold Italic.ttf",
+    ),
+]
+
+
+def _register_unicode_font() -> str:
+    """Register the first available Unicode font family. Returns font name."""
+    # Allow override via env var for operators
+    override = os.getenv("PDF_FONT_PATH")
+    if override and Path(override).exists():
+        try:
+            pdfmetrics.registerFont(TTFont("UnicodeSans", override))
+            pdfmetrics.registerFontFamily(
+                "UnicodeSans", normal="UnicodeSans", bold="UnicodeSans",
+                italic="UnicodeSans", boldItalic="UnicodeSans",
+            )
+            return "UnicodeSans"
+        except Exception as exc:
+            logger.warning("PDF_FONT_PATH override failed: %s", exc)
+
+    for family, normal, bold, italic, bolditalic in _FONT_CANDIDATES:
+        if not all(Path(p).exists() for p in (normal, bold, italic, bolditalic)):
+            continue
+        try:
+            pdfmetrics.registerFont(TTFont(family, normal))
+            pdfmetrics.registerFont(TTFont(f"{family}-Bold", bold))
+            pdfmetrics.registerFont(TTFont(f"{family}-Italic", italic))
+            pdfmetrics.registerFont(TTFont(f"{family}-BoldItalic", bolditalic))
+            pdfmetrics.registerFontFamily(
+                family,
+                normal=family,
+                bold=f"{family}-Bold",
+                italic=f"{family}-Italic",
+                boldItalic=f"{family}-BoldItalic",
+            )
+            logger.info("PDF font registered: family=%s path=%s", family, normal)
+            return family
+        except Exception as exc:
+            logger.warning("Failed to register font family %s: %s", family, exc)
+            continue
+
+    logger.warning(
+        "No Unicode font found — PDFs will use Helvetica and may show "
+        "tofu boxes for non-Latin text. Set PDF_FONT_PATH to a TTF file."
+    )
+    return "Helvetica"
+
+
+UNICODE_FONT = _register_unicode_font()
+UNICODE_FONT_BOLD = (
+    f"{UNICODE_FONT}-Bold" if UNICODE_FONT != "Helvetica" else "Helvetica-Bold"
+)
 
 # Brand defaults (used when no white-label branding is set)
 DEFAULT_PRIMARY_COLOR = HexColor("#2563eb")  # blue-600
@@ -62,6 +159,7 @@ def score_label(score: float) -> str:
 
 STYLE_TITLE = ParagraphStyle(
     "Title",
+    fontName=UNICODE_FONT_BOLD,
     fontSize=28,
     leading=34,
     alignment=TA_CENTER,
@@ -71,6 +169,7 @@ STYLE_TITLE = ParagraphStyle(
 
 STYLE_H1 = ParagraphStyle(
     "H1",
+    fontName=UNICODE_FONT_BOLD,
     fontSize=18,
     leading=22,
     spaceBefore=8 * mm,
@@ -80,6 +179,7 @@ STYLE_H1 = ParagraphStyle(
 
 STYLE_H2 = ParagraphStyle(
     "H2",
+    fontName=UNICODE_FONT_BOLD,
     fontSize=14,
     leading=18,
     spaceBefore=5 * mm,
@@ -89,6 +189,7 @@ STYLE_H2 = ParagraphStyle(
 
 STYLE_BODY = ParagraphStyle(
     "Body",
+    fontName=UNICODE_FONT,
     fontSize=10,
     leading=14,
     spaceAfter=2 * mm,
@@ -97,6 +198,7 @@ STYLE_BODY = ParagraphStyle(
 
 STYLE_SMALL = ParagraphStyle(
     "Small",
+    fontName=UNICODE_FONT,
     fontSize=8,
     leading=10,
     textColor=HexColor("#6b7280"),
@@ -104,6 +206,7 @@ STYLE_SMALL = ParagraphStyle(
 
 STYLE_FOOTER = ParagraphStyle(
     "Footer",
+    fontName=UNICODE_FONT,
     fontSize=7,
     leading=9,
     alignment=TA_CENTER,

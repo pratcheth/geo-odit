@@ -15,6 +15,9 @@ class Settings(BaseSettings):
     app_url: str = "http://localhost:3000"
     cors_origins: str = "http://localhost:3000"
     data_dir: str = "/data"
+    sentry_dsn: str = ""  # empty = disabled, populate to enable error tracking
+    sentry_environment: str = "development"
+    sentry_traces_sample_rate: float = 0.1
 
     @property
     def cors_origin_list(self) -> list[str]:

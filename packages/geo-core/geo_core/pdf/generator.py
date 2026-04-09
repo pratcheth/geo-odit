@@ -13,14 +13,14 @@ from geo_core.pdf.sections import (
     build_platform_readiness,
     build_score_breakdown,
 )
-from geo_core.pdf.styles import MARGIN, STYLE_FOOTER
+from geo_core.pdf.styles import MARGIN, STYLE_FOOTER, UNICODE_FONT
 
 
 def _on_page(canvas, doc, footer_text: str):
     """Draw footer on every page (except first — cover)."""
     if doc.page > 1:
         canvas.saveState()
-        canvas.setFont("Helvetica", 7)
+        canvas.setFont(UNICODE_FONT, 7)
         canvas.setFillColorRGB(0.6, 0.6, 0.6)
         canvas.drawCentredString(A4[0] / 2, 15, f"{footer_text}  |  Page {doc.page}")
         canvas.restoreState()

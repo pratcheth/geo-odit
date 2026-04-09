@@ -3,7 +3,7 @@
 import { useAuth } from "@clerk/nextjs";
 import { useParams, useRouter } from "next/navigation";
 import { useState, useCallback } from "react";
-import { api } from "@/lib/api-client";
+import { api, ApiError } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -30,7 +30,17 @@ export default function NewAuditPage() {
       const audit = await api.createAudit(token, projectId, url);
       setAuditId(audit.id);
     } catch (err: any) {
-      toast.error(err.message || "Failed to start audit");
+      if (err instanceof ApiError && err.status === 403) {
+        toast.error(err.message, {
+          action: {
+            label: "Upgrade",
+            onClick: () => router.push("/dashboard/settings/billing"),
+          },
+          duration: 10000,
+        });
+      } else {
+        toast.error(err.message || "Failed to start audit");
+      }
       setIsSubmitting(false);
     }
   }
@@ -43,7 +53,7 @@ export default function NewAuditPage() {
     return (
       <div className="mx-auto max-w-lg">
         <Card>
-          <AuditProgress auditId={auditId} onComplete={handleComplete} />
+          <AuditProgress auditId={auditId} projectId={projectId} onComplete={handleComplete} />
         </Card>
       </div>
     );

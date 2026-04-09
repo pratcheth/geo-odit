@@ -92,9 +92,13 @@ async def retry_audit(db: AsyncSession, user: User, audit_id: str) -> Audit:
     audit = result.scalar_one_or_none()
     if not audit:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Audit not found")
-    if audit.status != AuditStatus.failed:
+    # Allow retry for fully-failed audits AND completed audits with transient
+    # agent failures (so users can recover partial results after an Anthropic outage).
+    is_partial = audit.status == AuditStatus.completed and bool(audit.failed_agents)
+    if audit.status != AuditStatus.failed and not is_partial:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Only failed audits can be retried"
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only failed or partially-failed audits can be retried",
         )
 
     # Reset audit
@@ -102,6 +106,7 @@ async def retry_audit(db: AsyncSession, user: User, audit_id: str) -> Audit:
     audit.error_message = None
     audit.geo_score = None
     audit.completed_at = None
+    audit.failed_agents = None
     await db.commit()
     await db.refresh(audit)
 

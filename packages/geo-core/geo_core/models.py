@@ -50,6 +50,11 @@ class GeoResult:
     score_breakdown: dict[str, Any] = field(default_factory=dict)
     # Shape: {"citability": "42 — под средното за LocalBusiness (avg: 42)", ...}
     benchmark_context: dict[str, Any] = field(default_factory=dict)
+    # Agents that failed due to API errors (timeout, 529, etc.) — their dimensions
+    # scored 0 but the failure is transient, not real. Frontend should show a
+    # "Partial results" warning and offer a retry.
+    # Shape: [{"agent": "geo-schema", "dimension": "schema", "error": "529 Overloaded"}, ...]
+    failed_agents: list[dict[str, str]] = field(default_factory=list)
     error: str | None = None
 
     def compute_geo_score(self) -> None:

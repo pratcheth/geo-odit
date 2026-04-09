@@ -4,7 +4,7 @@ from reportlab.graphics.widgets.markers import makeMarker
 from reportlab.lib.colors import HexColor, Color
 from reportlab.lib.units import mm
 
-from geo_core.pdf.styles import score_color, DEFAULT_PRIMARY_COLOR
+from geo_core.pdf.styles import score_color, DEFAULT_PRIMARY_COLOR, UNICODE_FONT
 
 
 def build_radar_chart(
@@ -72,6 +72,7 @@ def build_radar_chart(
         lx = cx + (radius + 16) * math.cos(angle)
         ly = cy + (radius + 16) * math.sin(angle)
         s = String(lx, ly - 3, f"{label} ({int(val)})")
+        s.fontName = UNICODE_FONT
         s.fontSize = 7
         s.fillColor = HexColor("#374151")
         s.textAnchor = "middle"
@@ -100,6 +101,7 @@ def build_platform_bar_chart(
         y = height - (i + 1) * (bar_height + gap)
 
         s = String(label_width - 5, y + bar_height / 2 - 3, name)
+        s.fontName = UNICODE_FONT
         s.fontSize = 9
         s.fillColor = HexColor("#374151")
         s.textAnchor = "end"
@@ -122,6 +124,7 @@ def build_platform_bar_chart(
             drawing.add(bar)
 
         score_text = String(label_width + bar_w + 5, y + bar_height / 2 - 3, str(int(score)))
+        score_text.fontName = UNICODE_FONT
         score_text.fontSize = 8
         score_text.fillColor = HexColor("#6b7280")
         drawing.add(score_text)

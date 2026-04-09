@@ -65,6 +65,31 @@ def run_audit(self, audit_id: str, url: str, user_id: str, project_id: str):
             publish_progress(audit_id, "complete", "failed")
             return {"status": "failed", "error": result.error}
 
+        # If every analysis agent failed (e.g. API key exhausted, Anthropic
+        # outage), the audit has no usable scores — don't masquerade as
+        # "completed with score 0", mark it failed so the user sees the real
+        # error and can retry. The engine currently runs 5 agents; revisit
+        # this constant if that changes.
+        TOTAL_AGENTS = 5
+        if result.failed_agents and len(result.failed_agents) >= TOTAL_AGENTS:
+            first_error = result.failed_agents[0].get("error", "unknown")
+            error_msg = f"All {len(result.failed_agents)} analysis agents failed. First error: {first_error[:300]}"
+            logger.error("Audit failed — all agents errored: audit_id=%s", audit_id)
+            with db_engine.connect() as conn:
+                conn.execute(
+                    text("""UPDATE audits SET status = 'failed', error_message = :error,
+                             failed_agents = :failed,
+                             updated_at = NOW(), completed_at = NOW() WHERE id = :id"""),
+                    {
+                        "id": audit_id,
+                        "error": error_msg,
+                        "failed": json.dumps(result.failed_agents),
+                    },
+                )
+                conn.commit()
+            publish_progress(audit_id, "complete", "failed")
+            return {"status": "failed", "error": error_msg}
+
         import dataclasses
         results_json = json.dumps(dataclasses.asdict(result), default=str)
 
@@ -83,6 +108,7 @@ def run_audit(self, audit_id: str, url: str, user_id: str, project_id: str):
                          platform_breakdown = :platform_breakdown,
                          score_breakdown = :score_breakdown,
                          benchmark_context = :benchmark_context,
+                         failed_agents = :failed_agents,
                          results = :results,
                          updated_at = NOW(),
                          completed_at = NOW()
@@ -100,6 +126,7 @@ def run_audit(self, audit_id: str, url: str, user_id: str, project_id: str):
                     "platform_breakdown": json.dumps(result.platform_breakdown) if result.platform_breakdown else None,
                     "score_breakdown": json.dumps(result.score_breakdown) if result.score_breakdown else None,
                     "benchmark_context": json.dumps(result.benchmark_context) if result.benchmark_context else None,
+                    "failed_agents": json.dumps(result.failed_agents) if result.failed_agents else None,
                     "results": results_json,
                 },
             )

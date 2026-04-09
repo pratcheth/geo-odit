@@ -4,4 +4,5 @@ psycopg2-binary==2.9.9
 redis==5.1.0
 python-dotenv==1.0.1
 anthropic>=0.40.0
+sentry-sdk[celery]==2.18.0
 -e ../../packages/geo-core

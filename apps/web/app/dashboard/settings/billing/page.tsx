@@ -74,13 +74,17 @@ export default function BillingPage() {
             <CardHeader>
               <CardTitle>{plan.name}</CardTitle>
               <p className="text-2xl font-bold">
-                ${plan.price}<span className="text-sm text-gray-500">/mo</span>
+                {plan.currencySymbol}{plan.price}
+                <span className="text-sm text-gray-500">/mo</span>
               </p>
             </CardHeader>
             <CardContent>
               <ul className="space-y-1 text-sm text-gray-600 mb-4">
-                {plan.features.map((f: string) => (
-                  <li key={f}>&#10003; {f}</li>
+                {plan.features.map((f: { label: string; soon?: boolean }) => (
+                  <li key={f.label} className={f.soon ? "opacity-60" : undefined}>
+                    &#10003; {f.label}
+                    {f.soon && <span className="ml-1 text-xs uppercase">(soon)</span>}
+                  </li>
                 ))}
               </ul>
               {usage?.plan === key ? (

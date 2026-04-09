@@ -79,8 +79,23 @@ Write in Bulgarian.
   "benchmark_context": {
     "schema": "..."
   },
-  "findings": [],
-  "recommendations": [],
+  "findings": [
+    {
+      "category": "schema_presence | organization | sameas | content_business | technical_quality",
+      "severity": "CRITICAL | HIGH | MEDIUM | LOW",
+      "title": "Short one-line issue summary in Bulgarian",
+      "description": "2-3 sentences referencing actual schema state found (or not found) on the page",
+      "fix": "Specific one-line action to resolve"
+    }
+  ],
+  "recommendations": [
+    {
+      "priority": "high | medium | low",
+      "title": "Short action title in Bulgarian (e.g. 'Добави Organization JSON-LD')",
+      "impact": "What this improves and expected score lift",
+      "steps": ["Concrete JSON-LD snippet or exact code the user can paste"]
+    }
+  ],
   "raw_details": {
     "schema_types_found": [],
     "has_organization": false,

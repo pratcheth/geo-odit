@@ -73,8 +73,23 @@ Write in Bulgarian.
   "benchmark_context": {
     "technical": "..."
   },
-  "findings": [],
-  "recommendations": [],
+  "findings": [
+    {
+      "category": "ai_crawler_access | ssr | security_https | crawlability | meta_quality",
+      "severity": "CRITICAL | HIGH | MEDIUM | LOW",
+      "title": "Short one-line issue summary in Bulgarian",
+      "description": "2-3 sentences referencing actual pre_computed values and meta_tags",
+      "fix": "Specific one-line action to resolve"
+    }
+  ],
+  "recommendations": [
+    {
+      "priority": "high | medium | low",
+      "title": "Short action title in Bulgarian (e.g. 'Разреши AI crawler-и в robots.txt')",
+      "impact": "What this improves and expected score lift",
+      "steps": ["Concrete step 1 with exact values", "Concrete step 2"]
+    }
+  ],
   "raw_details": {
     "is_ssr": false,
     "crawlers_blocked": [],

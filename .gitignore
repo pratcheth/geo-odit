@@ -14,3 +14,13 @@ dist/
 htmlcov/
 *.db
 .DS_Store
+
+# Runtime / local artifacts
+celerybeat-schedule*
+data/
+results.json
+sb.json
+cyrillic-test.pdf
+pricing.html
+*.png
+.superpowers/brainstorm/

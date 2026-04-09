@@ -6,22 +6,22 @@ import { CheckCircle2, Circle, Loader2, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const STEPS = [
-  { key: "discovery",  label: "Discovering page",          desc: "Fetching content & metadata" },
-  { key: "citability", label: "Citability analysis",        desc: "Answer blocks, structure, stats" },
-  { key: "brand",      label: "Brand signals",              desc: "Wikipedia, YouTube, Reddit" },
-  { key: "eeat",       label: "E-E-A-T scoring",            desc: "Experience, expertise, trust" },
-  { key: "technical",  label: "Technical audit",            desc: "Crawlability, speed, schema" },
-  { key: "schema",     label: "Schema markup",              desc: "Structured data validation" },
-  { key: "platform",   label: "Platform readiness",         desc: "ChatGPT, Perplexity, Gemini" },
+  { key: "discovery",     label: "Discovering page",       desc: "Fetching content & metadata" },
+  { key: "ai_visibility", label: "Citability & brand",     desc: "Answer blocks, Wikipedia, Reddit" },
+  { key: "content",       label: "E-E-A-T scoring",        desc: "Experience, expertise, trust" },
+  { key: "technical",     label: "Technical audit",        desc: "Crawlability, speed, headers" },
+  { key: "schema",        label: "Schema markup",          desc: "Structured data validation" },
+  { key: "platform",      label: "Platform readiness",     desc: "ChatGPT, Perplexity, Gemini, Claude" },
 ];
 
 interface AuditProgressProps {
   auditId: string;
+  projectId: string;
   onComplete: () => void;
 }
 
-export function AuditProgress({ auditId, onComplete }: AuditProgressProps) {
-  const { events, isComplete } = useAuditProgress(auditId);
+export function AuditProgress({ auditId, projectId, onComplete }: AuditProgressProps) {
+  const { events, isComplete } = useAuditProgress(auditId, projectId);
 
   useEffect(() => {
     if (isComplete) onComplete();

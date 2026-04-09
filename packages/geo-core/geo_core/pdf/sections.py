@@ -8,6 +8,18 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any
+from xml.sax.saxutils import escape as _xml_escape
+
+
+def _esc(text: Any) -> str:
+    """XML-escape user-generated text before interpolating into a Paragraph.
+
+    ReportLab's Paragraph treats `<...>` as mini-HTML — raw content from
+    Claude may include literal `<link rel='canonical'>`, `<script>`, etc.,
+    which crashes paraparser with "invalid attribute name" errors. Always
+    escape any user-content substring before embedding it in a markup string.
+    """
+    return _xml_escape(str(text or ""), {'"': "&quot;", "'": "&#39;"})
 
 from reportlab.lib import colors
 from reportlab.lib.colors import HexColor
@@ -38,6 +50,8 @@ from geo_core.pdf.styles import (
     STYLE_BODY,
     STYLE_FOOTER,
     STYLE_H1,
+    UNICODE_FONT,
+    UNICODE_FONT_BOLD,
     STYLE_H2,
     STYLE_SMALL,
     STYLE_TITLE,
@@ -148,9 +162,9 @@ def build_cover(audit_data: dict, branding: dict | None = None) -> list[Flowable
             img.hAlign = "CENTER"
             flowables.append(img)
         except Exception:
-            flowables.append(Paragraph(b["company_name"], STYLE_TITLE))
+            flowables.append(Paragraph(_esc(b["company_name"]), STYLE_TITLE))
     else:
-        flowables.append(Paragraph(b["company_name"], STYLE_TITLE))
+        flowables.append(Paragraph(_esc(b["company_name"]), STYLE_TITLE))
 
     flowables.append(Spacer(1, 8 * mm))
 
@@ -160,6 +174,7 @@ def build_cover(audit_data: dict, branding: dict | None = None) -> list[Flowable
 
     subtitle_style = ParagraphStyle(
         "Subtitle",
+        fontName=UNICODE_FONT,
         fontSize=14,
         leading=18,
         alignment=TA_CENTER,
@@ -175,6 +190,7 @@ def build_cover(audit_data: dict, branding: dict | None = None) -> list[Flowable
 
     score_style = ParagraphStyle(
         "ScoreBig",
+        fontName=UNICODE_FONT_BOLD,
         fontSize=72,
         leading=80,
         alignment=TA_CENTER,
@@ -185,6 +201,7 @@ def build_cover(audit_data: dict, branding: dict | None = None) -> list[Flowable
 
     label_style = ParagraphStyle(
         "ScoreLabel",
+        fontName=UNICODE_FONT_BOLD,
         fontSize=16,
         leading=20,
         alignment=TA_CENTER,
@@ -198,13 +215,14 @@ def build_cover(audit_data: dict, branding: dict | None = None) -> list[Flowable
     if url:
         url_style = ParagraphStyle(
             "URL",
+            fontName=UNICODE_FONT,
             fontSize=11,
             leading=14,
             alignment=TA_CENTER,
             textColor=primary,
             spaceAfter=4 * mm,
         )
-        flowables.append(Paragraph(url, url_style))
+        flowables.append(Paragraph(_esc(url), url_style))
 
     # Date
     completed_at = audit_data.get("completed_at")
@@ -215,7 +233,7 @@ def build_cover(audit_data: dict, branding: dict | None = None) -> list[Flowable
     # Business type badge
     business_type = audit_data.get("business_type") or ""
     if business_type:
-        badge_data = [[Paragraph(f"  {business_type}  ", _white_para())]]
+        badge_data = [[Paragraph(f"  {_esc(business_type)}  ", _white_para())]]
         badge_table = Table(badge_data, hAlign="CENTER")
         badge_table.setStyle(
             TableStyle([
@@ -241,6 +259,7 @@ def _centered_small():
 
     return ParagraphStyle(
         "SmallCenter",
+        fontName=UNICODE_FONT,
         fontSize=9,
         leading=12,
         alignment=TA_CENTER,
@@ -255,6 +274,7 @@ def _white_para():
 
     return ParagraphStyle(
         "WhitePara",
+        fontName=UNICODE_FONT_BOLD,
         fontSize=10,
         leading=13,
         alignment=TA_CENTER,
@@ -276,8 +296,8 @@ def build_executive_summary(audit_data: dict, branding: dict | None = None) -> l
 
     geo_score = float(audit_data.get("geo_score") or 0)
     label = score_label(geo_score)
-    business_type = audit_data.get("business_type") or "your business"
-    url = audit_data.get("url") or "the audited site"
+    business_type = _esc(audit_data.get("business_type") or "your business")
+    url = _esc(audit_data.get("url") or "the audited site")
 
     summary_text = (
         f"<b>{url}</b> achieved a GEO Readiness Score of <b>{int(geo_score)}/100</b> "
@@ -332,7 +352,7 @@ def build_score_breakdown(audit_data: dict, branding: dict | None = None) -> lis
     rows = [header]
     style_cmds = [
         ("BACKGROUND", (0, 0), (-1, 0), HexColor("#f3f4f6")),
-        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTNAME", (0, 0), (-1, 0), UNICODE_FONT_BOLD),
         ("FONTSIZE", (0, 0), (-1, -1), 9),
         ("GRID", (0, 0), (-1, -1), 0.5, HexColor("#e5e7eb")),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
@@ -467,7 +487,7 @@ def build_issues_section(issues: list[dict]) -> list[Flowable]:
 
     sorted_issues = sorted(
         issues,
-        key=lambda x: _SEVERITY_ORDER.get(x.get("severity", "LOW"), 99),
+        key=lambda x: _SEVERITY_ORDER.get(str(x.get("severity") or "LOW").upper(), 99),
     )
 
     header = [
@@ -479,7 +499,7 @@ def build_issues_section(issues: list[dict]) -> list[Flowable]:
     rows = [header]
     style_cmds = [
         ("BACKGROUND", (0, 0), (-1, 0), HexColor("#f3f4f6")),
-        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTNAME", (0, 0), (-1, 0), UNICODE_FONT_BOLD),
         ("FONTSIZE", (0, 0), (-1, -1), 9),
         ("GRID", (0, 0), (-1, -1), 0.5, HexColor("#e5e7eb")),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
@@ -490,19 +510,19 @@ def build_issues_section(issues: list[dict]) -> list[Flowable]:
     ]
 
     for row_idx, issue in enumerate(sorted_issues, start=1):
-        severity = issue.get("severity", "LOW")
+        severity = str(issue.get("severity") or "LOW").upper()
         sev_color = SEVERITY_COLORS.get(severity, HexColor("#9ca3af"))
-        category = (issue.get("category") or "").replace("_", " ").title()
-        title = issue.get("title") or ""
-        desc = issue.get("description") or ""
-        fix = issue.get("fix") or ""
+        category = str(issue.get("category") or "").replace("_", " ").title()
+        title = _esc(issue.get("title"))
+        desc = _esc(issue.get("description"))
+        fix = _esc(issue.get("fix"))
 
         issue_text = f"<b>{title}</b><br/>{desc}" if desc else f"<b>{title}</b>"
 
         rows.append(
             [
-                Paragraph(severity, STYLE_SMALL),
-                Paragraph(category, STYLE_SMALL),
+                Paragraph(_esc(severity), STYLE_SMALL),
+                Paragraph(_esc(category), STYLE_SMALL),
                 Paragraph(issue_text, STYLE_SMALL),
                 Paragraph(fix, STYLE_SMALL),
             ]
@@ -514,7 +534,7 @@ def build_issues_section(issues: list[dict]) -> list[Flowable]:
             ("TEXTCOLOR", (0, row_idx), (0, row_idx), colors.white)
         )
         style_cmds.append(
-            ("FONTNAME", (0, row_idx), (0, row_idx), "Helvetica-Bold")
+            ("FONTNAME", (0, row_idx), (0, row_idx), UNICODE_FONT_BOLD)
         )
 
     col_widths = [
@@ -552,14 +572,14 @@ def build_action_plan(actions: list[dict]) -> list[Flowable]:
 
     sorted_actions = sorted(
         actions,
-        key=lambda x: _PRIORITY_ORDER.get(x.get("priority", "low"), 99),
+        key=lambda x: _PRIORITY_ORDER.get(str(x.get("priority") or "low").lower(), 99),
     )
 
     for action in sorted_actions:
-        priority = action.get("priority", "low")
+        priority = str(action.get("priority") or "low").lower()
         p_color = PRIORITY_COLORS.get(priority, HexColor("#9ca3af"))
-        title = action.get("title") or "Untitled Action"
-        impact = action.get("impact") or ""
+        title = _esc(action.get("title") or "Untitled Action")
+        impact = _esc(action.get("impact") or "")
         steps = action.get("steps") or []
 
         hex_c = p_color.hexval().replace("0x", "#")
@@ -573,9 +593,9 @@ def build_action_plan(actions: list[dict]) -> list[Flowable]:
 
         if isinstance(steps, list):
             for i, step in enumerate(steps, start=1):
-                flowables.append(Paragraph(f"{i}. {step}", STYLE_BODY))
+                flowables.append(Paragraph(f"{i}. {_esc(step)}", STYLE_BODY))
         elif isinstance(steps, str):
-            flowables.append(Paragraph(steps, STYLE_BODY))
+            flowables.append(Paragraph(_esc(steps), STYLE_BODY))
 
         flowables.append(Spacer(1, 3 * mm))
 

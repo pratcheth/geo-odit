@@ -36,10 +36,16 @@ export function UpgradeModal({ open, onClose }: UpgradeModalProps) {
           {(["starter", "pro", "agency"] as const).map((plan) => (
             <div key={plan} className="rounded-lg border p-4 space-y-3">
               <h3 className="font-semibold">{PLANS[plan].name}</h3>
-              <p className="text-2xl font-bold">${PLANS[plan].price}<span className="text-sm text-gray-500">/mo</span></p>
+              <p className="text-2xl font-bold">
+                {PLANS[plan].currencySymbol}{PLANS[plan].price}
+                <span className="text-sm text-gray-500">/mo</span>
+              </p>
               <ul className="space-y-1 text-sm text-gray-600">
                 {PLANS[plan].features.map((f) => (
-                  <li key={f}>&#10003; {f}</li>
+                  <li key={f.label} className={f.soon ? "opacity-60" : undefined}>
+                    &#10003; {f.label}
+                    {f.soon && <span className="ml-1 text-xs uppercase">(soon)</span>}
+                  </li>
                 ))}
               </ul>
               <Button className="w-full" onClick={() => handleUpgrade(plan)}>

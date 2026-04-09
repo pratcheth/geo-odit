@@ -105,8 +105,23 @@ Write in Bulgarian.
     "citability": "...",
     "brand": "..."
   },
-  "findings": [],
-  "recommendations": [],
+  "findings": [
+    {
+      "category": "Citability | Brand Authority",
+      "severity": "CRITICAL | HIGH | MEDIUM | LOW",
+      "title": "Short one-line issue summary in Bulgarian",
+      "description": "2-3 sentences explaining the issue with reference to actual page content",
+      "fix": "Specific one-line action to resolve"
+    }
+  ],
+  "recommendations": [
+    {
+      "priority": "high | medium | low",
+      "title": "Short action title in Bulgarian (e.g. 'Добави автор към отварящия параграф')",
+      "impact": "What this improves and expected score lift",
+      "steps": ["Concrete step 1 referencing page content", "Concrete step 2"]
+    }
+  ],
   "raw_details": {
     "blocks_analyzed": 0,
     "average_block_score": 0.0,

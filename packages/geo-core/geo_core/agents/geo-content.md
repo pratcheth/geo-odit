@@ -83,8 +83,23 @@ Write in Bulgarian.
   "benchmark_context": {
     "eeat": "..."
   },
-  "findings": [],
-  "recommendations": [],
+  "findings": [
+    {
+      "category": "experience | expertise | authoritativeness | trustworthiness",
+      "severity": "CRITICAL | HIGH | MEDIUM | LOW",
+      "title": "Short one-line issue summary in Bulgarian",
+      "description": "2-3 sentences referencing actual page content",
+      "fix": "Specific one-line action to resolve"
+    }
+  ],
+  "recommendations": [
+    {
+      "priority": "high | medium | low",
+      "title": "Short action title in Bulgarian (e.g. 'Добави авторски байлайн')",
+      "impact": "What this improves and expected score lift",
+      "steps": ["Concrete step 1 referencing page content", "Concrete step 2"]
+    }
+  ],
   "raw_details": {
     "experience_score": 0,
     "expertise_score": 0,

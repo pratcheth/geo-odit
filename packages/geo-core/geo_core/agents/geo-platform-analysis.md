@@ -112,8 +112,23 @@ Write in Bulgarian.
   "benchmark_context": {
     "platform": "..."
   },
-  "findings": [],
-  "recommendations": [],
+  "findings": [
+    {
+      "category": "google_aio | chatgpt | perplexity | gemini | bing_copilot | claude",
+      "severity": "CRITICAL | HIGH | MEDIUM | LOW",
+      "title": "Short one-line issue summary in Bulgarian",
+      "description": "2-3 sentences referencing actual pre_computed values",
+      "fix": "Specific one-line action to resolve"
+    }
+  ],
+  "recommendations": [
+    {
+      "priority": "high | medium | low",
+      "title": "Short action title in Bulgarian (e.g. 'Разреши GPTBot в robots.txt')",
+      "impact": "What this improves and expected score lift per platform",
+      "steps": ["Concrete step 1 with exact values", "Concrete step 2"]
+    }
+  ],
   "raw_details": {
     "platform_scores": {
       "google_aio": 0,
