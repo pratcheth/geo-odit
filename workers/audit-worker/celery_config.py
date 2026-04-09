@@ -58,6 +58,13 @@ app.conf.beat_schedule = {
         "task": "tasks.cleanup_stale_audits",
         "schedule": crontab(minute="*/5"),
     },
+    # Brand tracking dispatcher — fires every minute, enqueues runs for any
+    # tracker whose next_run_at has passed. Cheap query (indexed) so running
+    # per-minute is fine; the actual work happens in run_brand_tracker tasks.
+    "dispatch-due-brand-trackers": {
+        "task": "tasks.dispatch_due_trackers",
+        "schedule": crontab(minute="*"),
+    },
 }
 
 # Auto-discover tasks

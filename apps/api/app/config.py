@@ -19,6 +19,13 @@ class Settings(BaseSettings):
     sentry_environment: str = "development"
     sentry_traces_sample_rate: float = 0.1
 
+    # Brand tracking platform API keys. Leave empty to disable that platform.
+    anthropic_api_key: str = ""
+    perplexity_api_key: str = ""
+    openai_api_key: str = ""
+    brand_tracking_enabled: bool = True
+    brand_tracking_max_concurrent: int = 5
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",")]

@@ -7,6 +7,12 @@ import type {
   BrandingSettings,
   SiteAudit,
   SiteAuditDetail,
+  BrandTracker,
+  BrandTrackerCreate,
+  BrandTrackerUpdate,
+  BrandTrackingSnapshot,
+  BrandTrackingSnapshotDetail,
+  BrandTrackingTrend,
 } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -173,6 +179,94 @@ class ApiClient {
     return this.fetch<SiteAuditDetail>(`/api/v1/site-audits/${siteAuditId}`, {
       token,
     });
+  }
+
+  // Brand tracking
+  async createBrandTracker(
+    token: string,
+    projectId: string,
+    data: BrandTrackerCreate,
+  ) {
+    return this.fetch<BrandTracker>(
+      `/api/v1/projects/${projectId}/brand-trackers`,
+      { method: "POST", body: JSON.stringify(data), token },
+    );
+  }
+
+  async getProjectBrandTrackers(token: string, projectId: string) {
+    return this.fetch<BrandTracker[]>(
+      `/api/v1/projects/${projectId}/brand-trackers`,
+      { token },
+    );
+  }
+
+  async getBrandTracker(token: string, trackerId: string) {
+    return this.fetch<BrandTracker>(
+      `/api/v1/brand-trackers/${trackerId}`,
+      { token },
+    );
+  }
+
+  async updateBrandTracker(
+    token: string,
+    trackerId: string,
+    data: BrandTrackerUpdate,
+  ) {
+    return this.fetch<BrandTracker>(
+      `/api/v1/brand-trackers/${trackerId}`,
+      { method: "PATCH", body: JSON.stringify(data), token },
+    );
+  }
+
+  async deleteBrandTracker(token: string, trackerId: string) {
+    return this.fetch<void>(
+      `/api/v1/brand-trackers/${trackerId}`,
+      { method: "DELETE", token },
+    );
+  }
+
+  async runBrandTrackerNow(token: string, trackerId: string) {
+    return this.fetch<{ status: string }>(
+      `/api/v1/brand-trackers/${trackerId}/run-now`,
+      { method: "POST", token },
+    );
+  }
+
+  async getBrandTrackerSnapshots(
+    token: string,
+    trackerId: string,
+    opts: { limit?: number; offset?: number } = {},
+  ) {
+    const params = new URLSearchParams();
+    if (opts.limit !== undefined) params.set("limit", String(opts.limit));
+    if (opts.offset !== undefined) params.set("offset", String(opts.offset));
+    const qs = params.toString() ? `?${params}` : "";
+    return this.fetch<BrandTrackingSnapshot[]>(
+      `/api/v1/brand-trackers/${trackerId}/snapshots${qs}`,
+      { token },
+    );
+  }
+
+  async getBrandTrackerSnapshotDetail(
+    token: string,
+    trackerId: string,
+    snapshotId: string,
+  ) {
+    return this.fetch<BrandTrackingSnapshotDetail>(
+      `/api/v1/brand-trackers/${trackerId}/snapshots/${snapshotId}`,
+      { token },
+    );
+  }
+
+  async getBrandTrackerTrend(
+    token: string,
+    trackerId: string,
+    limit = 30,
+  ) {
+    return this.fetch<BrandTrackingTrend>(
+      `/api/v1/brand-trackers/${trackerId}/trend?limit=${limit}`,
+      { token },
+    );
   }
 
   // Billing

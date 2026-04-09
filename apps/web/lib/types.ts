@@ -89,6 +89,106 @@ export interface Usage {
   site_audits_limit: number;
   site_audit_max_pages: number;
   site_audit_max_competitors: number;
+  trackers_used: number;
+  trackers_limit: number;
+  tracker_max_prompts: number;
+  tracker_max_platforms: number;
+  tracker_allowed_frequencies: string[];
+}
+
+// ── Brand tracking ─────────────────────────────────────────────────────
+
+export type TrackingFrequency = "weekly" | "daily";
+export type TrackingPlatform = "perplexity" | "claude" | "openai";
+export type TrackerSnapshotStatus = "pending" | "running" | "completed" | "failed";
+
+export interface BrandTracker {
+  id: string;
+  project_id: string;
+  brand_name: string;
+  competitors: string[];
+  prompts: string[];
+  platforms: string[];
+  frequency: string;
+  enabled: boolean;
+  next_run_at: string | null;
+  last_run_at: string | null;
+  created_at: string;
+}
+
+export interface PlatformBreakdown {
+  queries: number;
+  mentioned: number;
+  sov: number;
+}
+
+export interface SnapshotResults {
+  by_platform?: Record<string, PlatformBreakdown>;
+  competitor_sov?: Record<string, number>;
+}
+
+export interface BrandTrackingSnapshot {
+  id: string;
+  tracker_id: string;
+  captured_at: string;
+  status: TrackerSnapshotStatus;
+  share_of_voice: number | null;
+  citation_rate: number | null;
+  avg_position: number | null;
+  sentiment_score: number | null;
+  total_queries: number;
+  successful_queries: number;
+  cost_usd: number;
+  results: SnapshotResults | null;
+  error_message: string | null;
+}
+
+export interface BrandMention {
+  id: string;
+  prompt: string;
+  platform: string;
+  was_mentioned: boolean;
+  position: number | null;
+  citation_url: string | null;
+  sentiment: number | null;
+  competitors_mentioned: string[];
+  raw_response_excerpt: string | null;
+  api_cost_usd: number;
+  error: string | null;
+}
+
+export interface BrandTrackingSnapshotDetail extends BrandTrackingSnapshot {
+  mentions: BrandMention[];
+}
+
+export interface TrendPoint {
+  captured_at: string;
+  share_of_voice: number | null;
+  citation_rate: number | null;
+  sentiment_score: number | null;
+}
+
+export interface BrandTrackingTrend {
+  tracker_id: string;
+  points: TrendPoint[];
+}
+
+export interface BrandTrackerCreate {
+  brand_name: string;
+  competitors: string[];
+  prompts: string[];
+  platforms: TrackingPlatform[];
+  frequency: TrackingFrequency;
+  enabled: boolean;
+}
+
+export interface BrandTrackerUpdate {
+  brand_name?: string;
+  competitors?: string[];
+  prompts?: string[];
+  platforms?: TrackingPlatform[];
+  frequency?: TrackingFrequency;
+  enabled?: boolean;
 }
 
 export interface CheckoutResponse {
