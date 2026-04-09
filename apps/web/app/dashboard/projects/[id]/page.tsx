@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getScoreColor, AUDIT_STATUS_VARIANTS } from "@/lib/constants";
 import Link from "next/link";
-import { Play, Trash2, Globe, ArrowLeft, History, ArrowRight } from "lucide-react";
+import { Play, Trash2, Globe, ArrowLeft, History, ArrowRight, Layers } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -120,6 +120,12 @@ export default function ProjectPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <Link href={`/dashboard/projects/${projectId}/site-audits`}>
+            <Button size="sm" variant="outline" className="gap-2">
+              <Layers className="h-3.5 w-3.5" />
+              Site Audits
+            </Button>
+          </Link>
           <Link href={`/dashboard/projects/${projectId}/audits/new`}>
             <Button size="sm" className="gap-2">
               <Play className="h-3.5 w-3.5" />

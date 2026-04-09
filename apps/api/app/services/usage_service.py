@@ -4,6 +4,7 @@ from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.audit import Audit, AuditStatus
+from app.models.site_audit import SiteAudit, SiteAuditStatus, SiteAuditType
 from app.models.subscription import Subscription
 from app.models.user import User, PlanType
 
@@ -12,6 +13,21 @@ PLAN_AUDIT_LIMITS = {
     PlanType.starter: 30,
     PlanType.pro: -1,
     PlanType.agency: -1,
+}
+
+# Multi-page and competitor comparison are high-COGS features — tightly
+# quota'd to protect margin. Starter does NOT get multi-page at all — it's
+# the differentiator that drives upgrades to Pro.
+#
+# `max_pages` is the ceiling per individual site audit run.
+# `monthly_runs` is the total site audits (multi-page + competitor combined)
+# allowed per billing period.
+# `max_competitors` is the ceiling for competitor_comparison child count.
+PLAN_SITE_AUDIT_LIMITS = {
+    PlanType.free:    {"max_pages": 0,  "monthly_runs": 0, "max_competitors": 0},
+    PlanType.starter: {"max_pages": 0,  "monthly_runs": 0, "max_competitors": 0},
+    PlanType.pro:     {"max_pages": 20, "monthly_runs": 2, "max_competitors": 2},
+    PlanType.agency:  {"max_pages": 50, "monthly_runs": 4, "max_competitors": 4},
 }
 
 
@@ -58,9 +74,57 @@ class UsageService:
     async def get_usage_summary(self, db: AsyncSession, user: User) -> dict:
         limit = self.get_audit_limit(user)
         count = await self.get_monthly_audit_count(db, user)
+        site_limits = self.get_site_audit_limits(user)
+        site_count = await self.get_monthly_site_audit_count(db, user)
         return {
             "plan": user.plan.value,
             "audits_used": count,
             "audits_limit": limit if limit != -1 else None,
             "can_run_audit": limit == -1 or count < limit,
+            "site_audits_used": site_count,
+            "site_audits_limit": site_limits["monthly_runs"],
+            "site_audit_max_pages": site_limits["max_pages"],
+            "site_audit_max_competitors": site_limits["max_competitors"],
         }
+
+    # ── Site audit quotas (multi-page + competitor comparison) ─────────────
+
+    def get_site_audit_limits(self, user: User) -> dict:
+        return PLAN_SITE_AUDIT_LIMITS.get(
+            user.plan, PLAN_SITE_AUDIT_LIMITS[PlanType.free]
+        )
+
+    async def get_monthly_site_audit_count(
+        self, db: AsyncSession, user: User
+    ) -> int:
+        period_start = await self.get_billing_period_start(db, user)
+        result = await db.execute(
+            select(func.count())
+            .select_from(SiteAudit)
+            .where(
+                SiteAudit.user_id == user.id,
+                SiteAudit.created_at >= period_start,
+                SiteAudit.status.in_(
+                    [SiteAuditStatus.completed, SiteAuditStatus.running, SiteAuditStatus.pending]
+                ),
+            )
+        )
+        return result.scalar() or 0
+
+    async def can_run_site_audit(
+        self, db: AsyncSession, user: User, audit_type: SiteAuditType
+    ) -> tuple[bool, str]:
+        """Returns (allowed, reason_if_denied)."""
+        limits = self.get_site_audit_limits(user)
+        if limits["monthly_runs"] == 0:
+            return False, (
+                f"Site audits (multi-page + competitor comparison) require Pro or Agency plan. "
+                f"Your current plan: {user.plan.value}."
+            )
+        count = await self.get_monthly_site_audit_count(db, user)
+        if count >= limits["monthly_runs"]:
+            return False, (
+                f"Monthly site audit limit reached ({limits['monthly_runs']} for {user.plan.value}). "
+                f"Resets at the start of your next billing period."
+            )
+        return True, ""

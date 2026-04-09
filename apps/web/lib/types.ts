@@ -26,10 +26,58 @@ export interface Audit {
   created_at: string;
   completed_at: string | null;
   pdf_path: string | null;
+  failed_agents: FailedAgent[] | null;
+}
+
+export interface FailedAgent {
+  agent: string;
+  dimension: string;
+  error: string;
 }
 
 export interface AuditDetail extends Audit {
   results: Record<string, unknown> | null;
+}
+
+// Child audit role within a SiteAudit — matches AuditRole enum on the backend.
+export type AuditRole = "single" | "primary" | "page" | "competitor";
+
+export interface AuditWithRole extends Audit {
+  role: AuditRole;
+  site_audit_id: string | null;
+}
+
+export type SiteAuditType = "multi_page" | "competitor_comparison";
+
+export interface SiteAuditAggregateScores {
+  successful_children: number;
+  total_children: number;
+  geo_score?: number;
+  citability_score?: number;
+  brand_score?: number;
+  eeat_score?: number;
+  technical_score?: number;
+  schema_score?: number;
+  platform_score?: number;
+}
+
+export interface SiteAudit {
+  id: string;
+  project_id: string;
+  name: string;
+  audit_type: SiteAuditType;
+  seed_url: string;
+  status: "pending" | "running" | "completed" | "failed";
+  max_pages: number;
+  aggregate_scores: SiteAuditAggregateScores | null;
+  pdf_path: string | null;
+  error_message: string | null;
+  created_at: string;
+  completed_at: string | null;
+}
+
+export interface SiteAuditDetail extends SiteAudit {
+  audits: AuditWithRole[];
 }
 
 export interface Usage {
@@ -37,6 +85,10 @@ export interface Usage {
   audits_used: number;
   audits_limit: number | null;
   can_run_audit: boolean;
+  site_audits_used: number;
+  site_audits_limit: number;
+  site_audit_max_pages: number;
+  site_audit_max_competitors: number;
 }
 
 export interface CheckoutResponse {

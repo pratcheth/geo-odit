@@ -1,9 +1,27 @@
-import type { Project, Audit, AuditDetail, Usage, CheckoutResponse, BrandingSettings } from "./types";
+import type {
+  Project,
+  Audit,
+  AuditDetail,
+  Usage,
+  CheckoutResponse,
+  BrandingSettings,
+  SiteAudit,
+  SiteAuditDetail,
+} from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 interface FetchOptions extends RequestInit {
   token?: string;
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
 }
 
 class ApiClient {
@@ -32,7 +50,14 @@ class ApiClient {
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({ detail: "Request failed" }));
-      throw new Error(error.detail || `HTTP ${response.status}`);
+      const detail = error.detail;
+      const message =
+        typeof detail === "string"
+          ? detail
+          : Array.isArray(detail) && detail[0]?.msg
+            ? detail[0].msg
+            : `HTTP ${response.status}`;
+      throw new ApiError(message, response.status);
     }
 
     if (response.status === 204) return undefined as T;
@@ -100,6 +125,54 @@ class ApiClient {
 
   async getRecentAudits(token: string) {
     return this.fetch<Audit[]>("/api/v1/audits/recent", { token });
+  }
+
+  async retryAudit(token: string, auditId: string) {
+    return this.fetch<Audit>(`/api/v1/audits/${auditId}/retry`, {
+      method: "POST",
+      token,
+    });
+  }
+
+  // Site audits (multi-page + competitor comparison)
+  async createMultiPageAudit(
+    token: string,
+    projectId: string,
+    data: { name: string; seed_url: string; max_pages: number },
+  ) {
+    return this.fetch<SiteAudit>(`/api/v1/projects/${projectId}/site-audits`, {
+      method: "POST",
+      body: JSON.stringify(data),
+      token,
+    });
+  }
+
+  async createCompetitorComparison(
+    token: string,
+    projectId: string,
+    data: { name: string; primary_url: string; competitor_urls: string[] },
+  ) {
+    return this.fetch<SiteAudit>(
+      `/api/v1/projects/${projectId}/competitor-comparisons`,
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+        token,
+      },
+    );
+  }
+
+  async getProjectSiteAudits(token: string, projectId: string) {
+    return this.fetch<SiteAudit[]>(
+      `/api/v1/projects/${projectId}/site-audits`,
+      { token },
+    );
+  }
+
+  async getSiteAudit(token: string, siteAuditId: string) {
+    return this.fetch<SiteAuditDetail>(`/api/v1/site-audits/${siteAuditId}`, {
+      token,
+    });
   }
 
   // Billing
