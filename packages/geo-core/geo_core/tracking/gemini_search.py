@@ -28,6 +28,10 @@ from geo_core.tracking.parser import populate_mention
 
 log = logging.getLogger(__name__)
 
+# Retry config for 429 rate-limit errors (Gemini free tier = 15 RPM).
+_MAX_RETRIES = 3
+_RETRY_BASE_DELAY = 2.0  # seconds, doubles each retry: 2, 4, 8
+
 
 class GeminiSearchClient(PlatformClient):
     platform_name = "gemini"
@@ -48,31 +52,41 @@ class GeminiSearchClient(PlatformClient):
     ) -> Mention:
         mention = Mention(prompt=prompt, platform=self.platform_name)
 
-        try:
-            from google import genai
-            from google.genai import types
+        from google import genai
+        from google.genai import types
 
-            client = genai.Client(api_key=self.api_key)
+        client = genai.Client(api_key=self.api_key)
+        response = None
 
-            response = await asyncio.wait_for(
-                asyncio.to_thread(
-                    client.models.generate_content,
-                    model=GEMINI_MODEL,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(
-                        tools=[types.Tool(google_search=types.GoogleSearch())],
-                        temperature=0.2,
+        for attempt in range(_MAX_RETRIES + 1):
+            try:
+                response = await asyncio.wait_for(
+                    asyncio.to_thread(
+                        client.models.generate_content,
+                        model=GEMINI_MODEL,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            tools=[types.Tool(google_search=types.GoogleSearch())],
+                            temperature=0.2,
+                        ),
                     ),
-                ),
-                timeout=QUERY_TIMEOUT,
-            )
-        except asyncio.TimeoutError:
-            mention.error = "gemini timeout"
-            return mention
-        except Exception as exc:  # noqa: BLE001
-            log.exception("Gemini query failed")
-            mention.error = f"gemini error: {exc}"
-            return mention
+                    timeout=QUERY_TIMEOUT,
+                )
+                break  # success
+            except asyncio.TimeoutError:
+                mention.error = "gemini timeout"
+                return mention
+            except Exception as exc:  # noqa: BLE001
+                err_str = str(exc).lower()
+                is_rate_limit = "429" in err_str or "resource_exhausted" in err_str or "too many requests" in err_str
+                if is_rate_limit and attempt < _MAX_RETRIES:
+                    delay = _RETRY_BASE_DELAY * (2 ** attempt)
+                    log.warning("Gemini 429 on attempt %d, retrying in %.0fs", attempt + 1, delay)
+                    await asyncio.sleep(delay)
+                    continue
+                log.exception("Gemini query failed")
+                mention.error = f"gemini error: {exc}"
+                return mention
 
         mention.api_cost_usd = GEMINI_COST_PER_QUERY
 

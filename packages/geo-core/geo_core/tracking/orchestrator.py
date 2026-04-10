@@ -28,7 +28,7 @@ from geo_core.tracking.base import (
     PlatformNotConfiguredError,
     SnapshotResult,
 )
-from geo_core.tracking.config import PLATFORM_CONCURRENCY
+from geo_core.tracking.config import GEMINI_CONCURRENCY, PLATFORM_CONCURRENCY
 from geo_core.tracking.sentiment import score_sentiment
 
 log = logging.getLogger(__name__)
@@ -101,8 +101,12 @@ async def run_tracker_snapshot(
         )
 
     # One semaphore per platform so one slow platform doesn't starve others.
+    # Gemini free tier has tight rate limits — use lower concurrency.
     semaphores = {
-        platform: asyncio.Semaphore(PLATFORM_CONCURRENCY) for platform in clients
+        platform: asyncio.Semaphore(
+            GEMINI_CONCURRENCY if platform == "gemini" else PLATFORM_CONCURRENCY
+        )
+        for platform in clients
     }
 
     # Fan out all (prompt × platform) combinations.
