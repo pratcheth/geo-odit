@@ -25,6 +25,8 @@ from app.schemas.brand_tracking import (
     BrandTrackingSnapshotDetailResponse,
     BrandTrackingTrendResponse,
     TrendPoint,
+    PromptSuggestionRequest,
+    PromptSuggestionResponse,
 )
 from app.services import (
     brand_tracking_report_service,
@@ -68,6 +70,30 @@ async def list_project_brand_trackers(
 ):
     await project_service.get_project(db, user, str(project_id))
     return await brand_tracking_service.list_project_trackers(db, user, project_id)
+
+
+# ── Static routes (must come before /{tracker_id} to avoid UUID parsing) ──
+
+
+@trackers_router.post(
+    "/suggest-prompts",
+    response_model=PromptSuggestionResponse,
+)
+@limiter.limit("5/minute")
+async def suggest_prompts(
+    request: Request,
+    data: PromptSuggestionRequest,
+    user: CurrentUser,
+):
+    """Generate AI-powered prompt suggestions for brand tracking."""
+    from geo_core.tracking.prompt_helper import suggest_prompts as _suggest
+
+    suggestions = await _suggest(
+        brand_name=data.brand_name,
+        existing_prompts=data.existing_prompts,
+        language=data.language,
+    )
+    return PromptSuggestionResponse(suggestions=suggestions)
 
 
 # ── Tracker-scoped: detail, update, delete, run, snapshots, trend ──────────
@@ -192,3 +218,5 @@ async def get_tracker_trend(
             for s in snapshots
         ],
     )
+
+

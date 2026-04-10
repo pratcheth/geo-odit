@@ -128,11 +128,11 @@ def _persist_snapshot_result(
                 """INSERT INTO brand_mentions
                     (id, snapshot_id, prompt, platform, was_mentioned, position,
                      citation_url, sentiment, competitors_mentioned,
-                     raw_response_excerpt, api_cost_usd, error,
+                     raw_response_excerpt, mention_summary, api_cost_usd, error,
                      created_at, updated_at)
                     VALUES (:id, :sid, :prompt, :platform, :was_mentioned, :position,
                             :citation_url, :sentiment, :competitors_mentioned,
-                            :excerpt, :cost, :error, NOW(), NOW())"""
+                            :excerpt, :mention_summary, :cost, :error, NOW(), NOW())"""
             ),
             {
                 "id": str(uuid.uuid4()),
@@ -145,6 +145,7 @@ def _persist_snapshot_result(
                 "sentiment": m.sentiment,
                 "competitors_mentioned": json.dumps(m.competitors_mentioned or []),
                 "excerpt": (m.raw_response_excerpt or "")[:500] or None,
+                "mention_summary": (m.summary or "")[:200] or None,
                 "cost": Decimal(str(m.api_cost_usd or 0.0)),
                 "error": (m.error or "")[:2000] or None,
             },

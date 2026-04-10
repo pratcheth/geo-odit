@@ -122,9 +122,15 @@ export interface PlatformBreakdown {
   sov: number;
 }
 
+export interface AiSummary {
+  executive_summary?: string;
+  recommendations?: string[];
+}
+
 export interface SnapshotResults {
   by_platform?: Record<string, PlatformBreakdown>;
   competitor_sov?: Record<string, number>;
+  ai_summary?: AiSummary;
 }
 
 export interface BrandTrackingSnapshot {
@@ -153,6 +159,7 @@ export interface BrandMention {
   sentiment: number | null;
   competitors_mentioned: string[];
   raw_response_excerpt: string | null;
+  mention_summary: string | null;
   api_cost_usd: number;
   error: string | null;
 }

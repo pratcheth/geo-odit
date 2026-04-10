@@ -18,15 +18,15 @@ import {
   AlertTriangle,
   Download,
   Loader2,
+  Sparkles,
+  CheckCircle2,
+  ChevronDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-
-const PLATFORM_LABELS: Record<string, string> = {
-  claude: "Claude",
-  openai: "ChatGPT",
-  perplexity: "Perplexity",
-};
+import { PLATFORM_LABELS } from "@/lib/constants";
+import { InfoTooltip } from "@/components/brand-tracking/info-tooltip";
+import { CompetitorTable } from "@/components/brand-tracking/competitor-table";
 
 export default function SnapshotDetailPage() {
   const { getToken } = useAuth();
@@ -36,6 +36,7 @@ export default function SnapshotDetailPage() {
   const snapshotId = params.snapshotId as string;
 
   const [snapshot, setSnapshot] = useState<BrandTrackingSnapshotDetail | null>(null);
+  const [brandName, setBrandName] = useState<string>("");
   const [isLoading, setIsLoading] = useState(true);
   const [isDownloading, setIsDownloading] = useState(false);
 
@@ -66,12 +67,12 @@ export default function SnapshotDetailPage() {
       try {
         const token = await getToken();
         if (!token) return;
-        const detail = await api.getBrandTrackerSnapshotDetail(
-          token,
-          trackerId,
-          snapshotId,
-        );
+        const [detail, tracker] = await Promise.all([
+          api.getBrandTrackerSnapshotDetail(token, trackerId, snapshotId),
+          api.getBrandTracker(token, trackerId),
+        ]);
         setSnapshot(detail);
+        setBrandName(tracker.brand_name);
       } catch (e) {
         console.error(e);
       } finally {
@@ -96,6 +97,7 @@ export default function SnapshotDetailPage() {
 
   const byPlatform = snapshot.results?.by_platform ?? {};
   const competitorSov = snapshot.results?.competitor_sov ?? {};
+  const aiSummary = snapshot.results?.ai_summary;
   const topCompetitors = Object.entries(competitorSov)
     .sort(([, a], [, b]) => b - a)
     .slice(0, 5);
@@ -116,8 +118,7 @@ export default function SnapshotDetailPage() {
             Snapshot · {new Date(snapshot.captured_at).toLocaleString()}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {snapshot.successful_queries}/{snapshot.total_queries} queries succeeded ·
-            cost ${Number(snapshot.cost_usd).toFixed(4)}
+            {snapshot.successful_queries}/{snapshot.total_queries} queries succeeded
           </p>
           {snapshot.error_message && (
             <div className="mt-3 flex items-start gap-2 rounded-md border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-700 dark:text-red-400">
@@ -144,58 +145,89 @@ export default function SnapshotDetailPage() {
         )}
       </div>
 
+      {/* AI Summary */}
+      {aiSummary?.executive_summary && (
+        <Card className="border-primary/20 bg-primary/[0.02]">
+          <CardHeader className="pb-2 pt-4 px-4">
+            <CardTitle className="flex items-center gap-1.5 text-sm font-medium">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              AI Анализ
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-4 pb-4 space-y-3">
+            <p className="text-sm leading-relaxed text-foreground/90">
+              {aiSummary.executive_summary}
+            </p>
+            {aiSummary.recommendations && aiSummary.recommendations.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                  Препоръки
+                </p>
+                <ul className="space-y-1">
+                  {aiSummary.recommendations.map((rec, i) => (
+                    <li key={i} className="flex items-start gap-2 text-sm">
+                      <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 shrink-0 text-primary" />
+                      <span>{rec}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Platform breakdown */}
       {Object.keys(byPlatform).length > 0 && (
         <Card>
           <CardHeader className="pb-2 pt-4 px-4">
-            <CardTitle className="text-sm font-medium">By platform</CardTitle>
+            <CardTitle className="flex items-center gap-1.5 text-sm font-medium">
+              By platform
+              <InfoTooltip content="Share of Voice за всяка AI платформа поотделно. Показва къде брандът ви е по-видим и къде има нужда от подобрение." />
+            </CardTitle>
           </CardHeader>
           <CardContent className="px-4 pb-4">
             <div className="space-y-2">
-              {Object.entries(byPlatform).map(([platform, data]) => (
-                <div key={platform} className="flex items-center gap-3">
-                  <div className="w-20 text-xs font-medium">
-                    {PLATFORM_LABELS[platform] ?? platform}
+              {Object.entries(byPlatform).map(([platform, data]) => {
+                const barColor = data.sov >= 60 ? "bg-green-500" : data.sov >= 30 ? "bg-amber-500" : "bg-red-500";
+                return (
+                  <div key={platform} className="flex items-center gap-3">
+                    <div className="w-20 text-xs font-medium">
+                      {PLATFORM_LABELS[platform] ?? platform}
+                    </div>
+                    <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
+                      <div
+                        className={cn("h-full transition-all", barColor)}
+                        style={{ width: `${Math.min(data.sov, 100)}%` }}
+                      />
+                    </div>
+                    <div className="w-24 text-right font-mono text-xs tabular-nums">
+                      {data.mentioned}/{data.queries} · {data.sov.toFixed(0)}%
+                    </div>
                   </div>
-                  <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
-                    <div
-                      className="h-full bg-primary transition-all"
-                      style={{ width: `${Math.min(data.sov, 100)}%` }}
-                    />
-                  </div>
-                  <div className="w-24 text-right font-mono text-xs tabular-nums">
-                    {data.mentioned}/{data.queries} · {data.sov.toFixed(0)}%
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </CardContent>
         </Card>
       )}
 
-      {/* Competitor SoV */}
-      {topCompetitors.length > 0 && (
+      {/* Competitor comparison table */}
+      {topCompetitors.length > 0 && snapshot.share_of_voice != null && (
         <Card>
           <CardHeader className="pb-2 pt-4 px-4">
-            <CardTitle className="text-sm font-medium">Competitor Share of Voice</CardTitle>
+            <CardTitle className="flex items-center gap-1.5 text-sm font-medium">
+              Brand vs Competitors
+              <InfoTooltip content="Сравнение на Share of Voice между вашия бранд и конкурентите. Показва къде стоите спрямо конкуренцията в AI резултатите." />
+            </CardTitle>
           </CardHeader>
           <CardContent className="px-4 pb-4">
-            <div className="space-y-2">
-              {topCompetitors.map(([name, sov]) => (
-                <div key={name} className="flex items-center gap-3">
-                  <div className="w-32 truncate text-xs font-medium">{name}</div>
-                  <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
-                    <div
-                      className="h-full bg-muted-foreground/40 transition-all"
-                      style={{ width: `${Math.min(sov, 100)}%` }}
-                    />
-                  </div>
-                  <div className="w-12 text-right font-mono text-xs tabular-nums">
-                    {sov.toFixed(0)}%
-                  </div>
-                </div>
-              ))}
-            </div>
+            <CompetitorTable
+              brandName={brandName || "Brand"}
+              brandSov={snapshot.share_of_voice}
+              competitorSov={competitorSov}
+              byPlatform={byPlatform}
+            />
           </CardContent>
         </Card>
       )}
@@ -219,6 +251,10 @@ export default function SnapshotDetailPage() {
 
 function MentionRow({ mention }: { mention: BrandMention }) {
   const platformLabel = PLATFORM_LABELS[mention.platform] ?? mention.platform;
+  const [showRaw, setShowRaw] = useState(false);
+  const hasSummary = !!mention.mention_summary;
+  const hasExcerpt = !!mention.raw_response_excerpt;
+
   return (
     <div className="rounded-md border border-border p-3 space-y-2">
       <div className="flex items-start justify-between gap-3">
@@ -252,11 +288,31 @@ function MentionRow({ mention }: { mention: BrandMention }) {
         <p className="text-xs text-red-600 dark:text-red-400">{mention.error}</p>
       )}
 
-      {mention.raw_response_excerpt && (
+      {hasSummary ? (
+        <div className="space-y-1">
+          <p className="text-xs text-foreground/80 border-l-2 border-primary/30 pl-2">
+            {mention.mention_summary}
+          </p>
+          {hasExcerpt && (
+            <button
+              onClick={() => setShowRaw(!showRaw)}
+              className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <ChevronDown className={cn("h-3 w-3 transition-transform", showRaw && "rotate-180")} />
+              {showRaw ? "Скрий оригинала" : "Покажи оригинала"}
+            </button>
+          )}
+          {showRaw && hasExcerpt && (
+            <p className="text-xs text-muted-foreground italic border-l-2 border-muted pl-2">
+              &ldquo;{mention.raw_response_excerpt}&rdquo;
+            </p>
+          )}
+        </div>
+      ) : hasExcerpt ? (
         <p className="text-xs text-muted-foreground italic border-l-2 border-muted pl-2">
           &ldquo;{mention.raw_response_excerpt}&rdquo;
         </p>
-      )}
+      ) : null}
 
       {(mention.citation_url || mention.competitors_mentioned.length > 0 || mention.sentiment != null) && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
@@ -285,9 +341,6 @@ function MentionRow({ mention }: { mention: BrandMention }) {
             <span>
               also mentioned: {mention.competitors_mentioned.join(", ")}
             </span>
-          )}
-          {mention.api_cost_usd > 0 && (
-            <span className="font-mono">${Number(mention.api_cost_usd).toFixed(4)}</span>
           )}
         </div>
       )}

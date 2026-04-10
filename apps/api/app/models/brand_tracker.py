@@ -203,6 +203,9 @@ class BrandMention(BaseModel):
     # Legal note: retention policy TBD (GDPR — see plan open items).
     raw_response_excerpt: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # AI-generated one-line summary of what the platform said about the brand.
+    mention_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     # Cost of this single API call in USD. Used for per-user cost reporting
     # and rollup into snapshot.cost_usd.
     api_cost_usd: Mapped[float] = mapped_column(

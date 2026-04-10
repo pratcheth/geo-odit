@@ -30,6 +30,7 @@ from geo_core.tracking.base import (
 )
 from geo_core.tracking.config import GEMINI_CONCURRENCY, PLATFORM_CONCURRENCY
 from geo_core.tracking.sentiment import score_sentiment
+from geo_core.tracking.summarize import generate_snapshot_summary
 
 log = logging.getLogger(__name__)
 
@@ -147,7 +148,25 @@ async def run_tracker_snapshot(
             if m.was_mentioned and m.raw_response_excerpt:
                 m.sentiment = next(it)
 
-    return _aggregate(mentions)
+    # Generate AI summary and per-mention summaries.
+    ai_summary = await generate_snapshot_summary(
+        mentions=mentions,
+        brand_name=brand_name,
+        competitors=competitors,
+        client=haiku_client,
+    )
+
+    # Apply per-mention summaries from the AI response.
+    mention_summaries = ai_summary.pop("mention_summaries", {})
+    for m in mentions:
+        key = f"{m.prompt}|{m.platform}"
+        if key in mention_summaries:
+            m.summary = mention_summaries[key]
+
+    result = _aggregate(mentions)
+    if ai_summary:
+        result.results["ai_summary"] = ai_summary
+    return result
 
 
 def _aggregate(mentions: list[Mention]) -> SnapshotResult:

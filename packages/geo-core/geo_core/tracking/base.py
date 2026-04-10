@@ -35,6 +35,7 @@ class Mention:
     sentiment: float | None = None  # -1..1, None if not mentioned
     competitors_mentioned: list[str] = field(default_factory=list)
     raw_response_excerpt: str | None = None  # ≤500 chars around brand mention
+    summary: str | None = None  # AI-generated one-line summary of this mention
     api_cost_usd: float = 0.0
     error: str | None = None  # set if the platform call failed
 

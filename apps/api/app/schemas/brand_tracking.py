@@ -92,6 +92,7 @@ class BrandMentionResponse(BaseModel):
     sentiment: Optional[float] = None
     competitors_mentioned: list[str]
     raw_response_excerpt: Optional[str] = None
+    mention_summary: Optional[str] = None
     api_cost_usd: float
     error: Optional[str] = None
 
@@ -132,3 +133,13 @@ class TrendPoint(BaseModel):
 class BrandTrackingTrendResponse(BaseModel):
     tracker_id: uuid.UUID
     points: list[TrendPoint]
+
+
+class PromptSuggestionRequest(BaseModel):
+    brand_name: str = Field(..., min_length=2, max_length=255)
+    existing_prompts: list[str] = Field(default_factory=list, max_length=30)
+    language: str = Field(default="bg", pattern=r"^(bg|en|auto)$")
+
+
+class PromptSuggestionResponse(BaseModel):
+    suggestions: list[str]

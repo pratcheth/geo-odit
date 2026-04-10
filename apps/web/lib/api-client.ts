@@ -298,6 +298,28 @@ class ApiClient {
     });
   }
 
+  // Prompt suggestions
+  async suggestPrompts(
+    token: string,
+    brandName: string,
+    existingPrompts: string[],
+    language: string = "bg",
+  ): Promise<string[]> {
+    const data = await this.fetch<{ suggestions: string[] }>(
+      "/api/v1/brand-trackers/suggest-prompts",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          brand_name: brandName,
+          existing_prompts: existingPrompts,
+          language,
+        }),
+        token,
+      },
+    );
+    return data.suggestions;
+  }
+
   // Branding
   async getBranding(token: string) {
     return this.fetch<BrandingSettings>("/api/v1/branding", { token });

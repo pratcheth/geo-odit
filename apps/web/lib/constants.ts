@@ -111,6 +111,7 @@ export const SEVERITY_COLORS: Record<string, string> = {
 
 export const PLATFORM_LABELS: Record<string, string> = {
   chatgpt: "ChatGPT",
+  openai: "ChatGPT",
   perplexity: "Perplexity",
   google_aio: "Google AI Overviews",
   gemini: "Gemini",

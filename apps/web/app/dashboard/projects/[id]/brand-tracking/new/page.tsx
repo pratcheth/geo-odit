@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ArrowLeft, Loader2, Plus, X, Radar } from "lucide-react";
+import { ArrowLeft, Loader2, Plus, X, Radar, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +30,9 @@ export default function NewBrandTrackerPage() {
   const [usageLoading, setUsageLoading] = useState(true);
   const [usageError, setUsageError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSuggesting, setIsSuggesting] = useState(false);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [suggestLang, setSuggestLang] = useState<"bg" | "en">("bg");
 
   const [brandName, setBrandName] = useState("");
   const [competitors, setCompetitors] = useState<string[]>([""]);
@@ -310,6 +313,86 @@ export default function NewBrandTrackerPage() {
                 Each prompt gets run on every selected platform. Good prompts sound like real
                 user questions: &ldquo;best CRM for small teams&rdquo;, not &ldquo;Econt reviews&rdquo;.
               </p>
+
+              {/* Prompt suggestion UI */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="gap-2"
+                  disabled={brandName.length < 2 || isSuggesting}
+                  onClick={async () => {
+                    setIsSuggesting(true);
+                    setSuggestions([]);
+                    try {
+                      const token = await getToken();
+                      if (!token) return;
+                      const result = await api.suggestPrompts(
+                        token,
+                        brandName,
+                        prompts.filter(Boolean),
+                        suggestLang,
+                      );
+                      setSuggestions(result);
+                    } catch {
+                      toast.error("Failed to generate suggestions");
+                    } finally {
+                      setIsSuggesting(false);
+                    }
+                  }}
+                >
+                  {isSuggesting ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5" />
+                  )}
+                  {suggestLang === "bg" ? "Предложи промптове" : "Suggest prompts"}
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => setSuggestLang(suggestLang === "bg" ? "en" : "bg")}
+                  className="text-[11px] text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  {suggestLang === "bg" ? "In English" : "На български"}
+                </button>
+              </div>
+
+              {suggestions.length > 0 && (
+                <div className="space-y-1 rounded-md border border-primary/20 bg-primary/[0.02] p-2">
+                  <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wide mb-1">
+                    {suggestLang === "bg" ? "Предложения" : "Suggestions"}
+                  </p>
+                  {suggestions.map((s, i) => (
+                    <div key={i} className="flex items-center justify-between gap-2">
+                      <span className="text-xs text-foreground/80 truncate">{s}</span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-6 px-2 text-[10px] shrink-0"
+                        disabled={prompts.length >= maxPrompts}
+                        onClick={() => {
+                          if (prompts.length < maxPrompts) {
+                            const hasEmpty = prompts.some((p) => !p.trim());
+                            if (hasEmpty) {
+                              const idx = prompts.findIndex((p) => !p.trim());
+                              const next = [...prompts];
+                              next[idx] = s;
+                              setPrompts(next);
+                            } else {
+                              setPrompts([...prompts, s]);
+                            }
+                            setSuggestions(suggestions.filter((_, idx) => idx !== i));
+                          }
+                        }}
+                      >
+                        {suggestLang === "bg" ? "Добави" : "Add"}
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Platforms */}

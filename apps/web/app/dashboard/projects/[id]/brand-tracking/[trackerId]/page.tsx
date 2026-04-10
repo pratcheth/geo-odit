@@ -23,9 +23,12 @@ import {
   Radar,
   Loader2,
   AlertTriangle,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { PLATFORM_LABELS } from "@/lib/constants";
+import { InfoTooltip } from "@/components/brand-tracking/info-tooltip";
 import {
   LineChart,
   Line,
@@ -197,7 +200,7 @@ export default function BrandTrackerDetailPage() {
             </Badge>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            {tracker.prompts.length} prompts · {tracker.platforms.join(", ")} · {tracker.frequency}
+            {tracker.prompts.length} prompts · {tracker.platforms.map(p => PLATFORM_LABELS[p] ?? p).join(", ")} · {tracker.frequency}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -241,16 +244,22 @@ export default function BrandTrackerDetailPage() {
           label="Share of Voice"
           value={latest?.share_of_voice != null ? `${latest.share_of_voice}%` : "—"}
           hint="% of queries mentioning your brand"
+          status={getMetricStatus("sov", latest?.share_of_voice ?? null)}
+          tooltip="Процент от заявките, в които AI платформата споменава вашия бранд. По-висок % = по-голяма видимост."
         />
         <MetricCard
           label="Citation rate"
           value={latest?.citation_rate != null ? `${latest.citation_rate}%` : "—"}
           hint="% of mentions that link to you"
+          status={getMetricStatus("citation", latest?.citation_rate ?? null)}
+          tooltip="Колко често AI платформите линкват към сайта ви, когато ви споменат. Показва дали AI ви цитира като източник."
         />
         <MetricCard
           label="Avg. position"
           value={latest?.avg_position != null ? `#${latest.avg_position}` : "—"}
           hint="Rank among named brands"
+          status={getMetricStatus("position", latest?.avg_position ?? null)}
+          tooltip="Средна позиция на бранда в AI отговорите. #1 = споменат пръв, по-ниско число = по-добре."
         />
         <MetricCard
           label="Sentiment"
@@ -262,8 +271,24 @@ export default function BrandTrackerDetailPage() {
               : "—"
           }
           hint="-1 negative … +1 positive"
+          status={getMetricStatus("sentiment", latest?.sentiment_score ?? null)}
+          tooltip="Средният тон, с който AI платформите говорят за вашия бранд. +1 = много позитивен, -1 = негативен."
         />
       </div>
+
+      {/* Latest AI summary highlight */}
+      {latest?.results?.ai_summary?.executive_summary && (
+        <Card className="border-primary/20 bg-primary/[0.02]">
+          <CardContent className="p-4">
+            <div className="flex items-start gap-2">
+              <Sparkles className="h-4 w-4 mt-0.5 shrink-0 text-primary" />
+              <p className="text-sm leading-relaxed text-foreground/90">
+                {latest.results.ai_summary.executive_summary}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Trend chart */}
       <Card>
@@ -317,8 +342,11 @@ export default function BrandTrackerDetailPage() {
               <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-muted">
                 <Radar className="h-5 w-5 text-muted-foreground" />
               </div>
-              <p className="text-xs text-muted-foreground">
-                Need at least 2 completed snapshots to show a trend. Run the tracker a few times.
+              <p className="text-sm text-muted-foreground">
+                Тренд данните ще станат полезни след 2-3 седмици.
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground/60">
+                Run the tracker a few more times to build trend data.
               </p>
             </div>
           )}
@@ -367,7 +395,7 @@ export default function BrandTrackerDetailPage() {
                           {new Date(s.captured_at).toLocaleString()}
                         </p>
                         <p className="mt-0.5 text-xs text-muted-foreground">
-                          {s.successful_queries}/{s.total_queries} queries · ${Number(s.cost_usd).toFixed(4)}
+                          {s.successful_queries}/{s.total_queries} queries
                           {s.error_message && ` · ${s.error_message.slice(0, 60)}`}
                         </p>
                       </div>
@@ -400,22 +428,61 @@ export default function BrandTrackerDetailPage() {
   );
 }
 
+type MetricStatus = "good" | "okay" | "bad" | "neutral";
+
+const STATUS_COLORS: Record<MetricStatus, string> = {
+  good: "text-green-600 dark:text-green-400",
+  okay: "text-amber-600 dark:text-amber-400",
+  bad: "text-red-600 dark:text-red-400",
+  neutral: "",
+};
+
+const STATUS_BORDER: Record<MetricStatus, string> = {
+  good: "border-l-green-500",
+  okay: "border-l-amber-500",
+  bad: "border-l-red-500",
+  neutral: "border-l-transparent",
+};
+
+function getMetricStatus(metric: string, value: number | null): MetricStatus {
+  if (value == null) return "neutral";
+  switch (metric) {
+    case "sov":
+      return value > 60 ? "good" : value >= 30 ? "okay" : "bad";
+    case "citation":
+      return value > 50 ? "good" : value >= 20 ? "okay" : "bad";
+    case "position":
+      return value <= 3 ? "good" : value <= 5 ? "okay" : "bad";
+    case "sentiment":
+      return value > 0.3 ? "good" : value >= -0.1 ? "okay" : "bad";
+    default:
+      return "neutral";
+  }
+}
+
 function MetricCard({
   label,
   value,
   hint,
+  status = "neutral",
+  tooltip,
 }: {
   label: string;
   value: string;
   hint: string;
+  status?: MetricStatus;
+  tooltip?: string;
 }) {
   return (
-    <Card>
+    <Card className={cn("border-l-2", STATUS_BORDER[status])}>
       <CardContent className="p-4">
-        <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+        <p className="flex items-center gap-1.5 text-[10px] uppercase tracking-wide text-muted-foreground">
           {label}
+          {tooltip && <InfoTooltip content={tooltip} />}
         </p>
-        <p className="mt-1 font-mono text-2xl font-bold tabular-nums">{value}</p>
+        <p className={cn("mt-1 font-mono text-2xl font-bold tabular-nums", STATUS_COLORS[status])}>
+          {value}
+        </p>
         <p className="mt-0.5 text-[10px] text-muted-foreground">{hint}</p>
       </CardContent>
     </Card>
