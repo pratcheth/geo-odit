@@ -10,6 +10,7 @@ Two routers:
 import uuid
 
 from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi.responses import Response
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,7 +26,11 @@ from app.schemas.brand_tracking import (
     BrandTrackingTrendResponse,
     TrendPoint,
 )
-from app.services import brand_tracking_service, project_service
+from app.services import (
+    brand_tracking_report_service,
+    brand_tracking_service,
+    project_service,
+)
 
 limiter = Limiter(key_func=get_remote_address)
 
@@ -142,6 +147,24 @@ async def get_snapshot_detail(
 ):
     return await brand_tracking_service.get_snapshot_detail(
         db, user, tracker_id, snapshot_id
+    )
+
+
+@trackers_router.get("/{tracker_id}/snapshots/{snapshot_id}/report")
+async def download_snapshot_report(
+    tracker_id: uuid.UUID,
+    snapshot_id: uuid.UUID,
+    user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+):
+    """Generate and download a brand visibility PDF report for a snapshot."""
+    pdf_bytes, filename = await brand_tracking_report_service.generate_snapshot_pdf(
+        db, user, tracker_id, snapshot_id
+    )
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 

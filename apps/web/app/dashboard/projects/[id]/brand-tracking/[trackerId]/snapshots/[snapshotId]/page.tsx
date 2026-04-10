@@ -6,11 +6,21 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api-client";
 import type { BrandTrackingSnapshotDetail, BrandMention } from "@/lib/types";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowLeft, Check, X, ExternalLink, AlertTriangle } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  X,
+  ExternalLink,
+  AlertTriangle,
+  Download,
+  Loader2,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 const PLATFORM_LABELS: Record<string, string> = {
   claude: "Claude",
@@ -27,6 +37,29 @@ export default function SnapshotDetailPage() {
 
   const [snapshot, setSnapshot] = useState<BrandTrackingSnapshotDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isDownloading, setIsDownloading] = useState(false);
+
+  async function handleDownloadPdf() {
+    setIsDownloading(true);
+    try {
+      const token = await getToken();
+      if (!token) return;
+      const blob = await api.downloadBrandSnapshotReport(token, trackerId, snapshotId);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `brand-report-${snapshotId}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to download report";
+      toast.error(message);
+    } finally {
+      setIsDownloading(false);
+    }
+  }
 
   useEffect(() => {
     async function load() {
@@ -77,19 +110,37 @@ export default function SnapshotDetailPage() {
         Back to tracker
       </Link>
 
-      <div>
-        <h1 className="font-heading text-xl font-semibold tracking-tight">
-          Snapshot · {new Date(snapshot.captured_at).toLocaleString()}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {snapshot.successful_queries}/{snapshot.total_queries} queries succeeded ·
-          cost ${Number(snapshot.cost_usd).toFixed(4)}
-        </p>
-        {snapshot.error_message && (
-          <div className="mt-3 flex items-start gap-2 rounded-md border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-700 dark:text-red-400">
-            <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-            <div>{snapshot.error_message}</div>
-          </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-xl font-semibold tracking-tight">
+            Snapshot · {new Date(snapshot.captured_at).toLocaleString()}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {snapshot.successful_queries}/{snapshot.total_queries} queries succeeded ·
+            cost ${Number(snapshot.cost_usd).toFixed(4)}
+          </p>
+          {snapshot.error_message && (
+            <div className="mt-3 flex items-start gap-2 rounded-md border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-700 dark:text-red-400">
+              <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+              <div>{snapshot.error_message}</div>
+            </div>
+          )}
+        </div>
+        {snapshot.status === "completed" && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleDownloadPdf}
+            disabled={isDownloading}
+            className="gap-2"
+          >
+            {isDownloading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            Download PDF
+          </Button>
         )}
       </div>
 

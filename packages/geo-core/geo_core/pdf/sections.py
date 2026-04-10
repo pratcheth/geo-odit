@@ -34,7 +34,11 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from geo_core.pdf.charts import build_platform_bar_chart, build_radar_chart
+from geo_core.pdf.charts import (
+    build_platform_bar_chart,
+    build_radar_chart,
+    build_trend_line_chart,
+)
 from geo_core.pdf.styles import (
     MARGIN,
     PAGE_WIDTH,
@@ -82,7 +86,32 @@ _PLATFORM_LABEL_MAP = {
     "gemini": "Gemini",
     "bing_copilot": "Bing Copilot",
     "claude": "Claude",
+    "openai": "OpenAI (GPT-4o)",
 }
+
+
+def _sentiment_label(score: float | None) -> str:
+    if score is None:
+        return "—"
+    if score >= 0.4:
+        return "Positive"
+    if score >= 0.1:
+        return "Slightly positive"
+    if score > -0.1:
+        return "Neutral"
+    if score > -0.4:
+        return "Slightly negative"
+    return "Negative"
+
+
+def _sentiment_color(score: float | None) -> HexColor:
+    if score is None:
+        return HexColor("#9ca3af")
+    if score >= 0.1:
+        return COLOR_EXCELLENT
+    if score > -0.1:
+        return HexColor("#9ca3af")
+    return COLOR_POOR
 
 _SCORE_LEGEND = [
     (75, 100, COLOR_EXCELLENT, "Excellent — AI agents cite you regularly"),
@@ -677,4 +706,569 @@ def build_glossary(branding: dict | None = None) -> list[Flowable]:
     flowables.append(Spacer(1, 8 * mm))
     flowables.append(Paragraph(b["footer_text"], STYLE_FOOTER))
 
+    return flowables
+
+
+# ===========================================================================
+# Brand Tracking Report Sections
+# ===========================================================================
+#
+# Input shape (`snapshot_data`):
+# {
+#   "brand_name": str,
+#   "project_name": str | None,
+#   "captured_at": datetime | str,
+#   "status": str,
+#   "share_of_voice": float | None,     # 0..100
+#   "citation_rate": float | None,      # 0..100
+#   "avg_position": float | None,       # 1-based rank
+#   "sentiment_score": float | None,    # -1..1
+#   "total_queries": int,
+#   "successful_queries": int,
+#   "cost_usd": float,
+#   "prompts": list[str],
+#   "platforms": list[str],
+#   "competitors": list[str],
+#   "frequency": str,
+#   "by_platform": {platform: {"sov": float, "queries": int, "mentioned": int}},
+#   "competitor_sov": {competitor_name: float},
+#   "mentions": list[{
+#        "prompt": str, "platform": str, "was_mentioned": bool, "position": int|None,
+#        "sentiment": float|None, "citation_url": str|None,
+#        "competitors_mentioned": list[str], "raw_response_excerpt": str|None,
+#        "api_cost_usd": float, "error": str|None,
+#   }],
+#   "trend": list[{"captured_at": datetime|str, "share_of_voice": float}],
+# }
+
+
+def build_brand_cover(snapshot_data: dict, branding: dict | None = None) -> list[Flowable]:
+    """Cover page for brand tracking report."""
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.enums import TA_CENTER
+
+    b = _resolve_branding(branding)
+    primary = _primary_hex_color(b)
+    flowables: list[Flowable] = []
+
+    flowables.append(Spacer(1, 20 * mm))
+
+    # Logo or company name
+    logo_path = b.get("logo_path")
+    if logo_path:
+        try:
+            img = Image(logo_path, width=50 * mm, height=15 * mm)
+            img.hAlign = "CENTER"
+            flowables.append(img)
+        except Exception:
+            flowables.append(Paragraph(_esc(b["company_name"]), STYLE_TITLE))
+    else:
+        flowables.append(Paragraph(_esc(b["company_name"]), STYLE_TITLE))
+
+    flowables.append(Spacer(1, 8 * mm))
+
+    subtitle_style = ParagraphStyle(
+        "BrandSubtitle",
+        fontName=UNICODE_FONT,
+        fontSize=14,
+        leading=18,
+        alignment=TA_CENTER,
+        textColor=HexColor("#6b7280"),
+        spaceAfter=10 * mm,
+    )
+    flowables.append(Paragraph("Brand Visibility Report", subtitle_style))
+
+    # Brand name big
+    brand_name = _esc(snapshot_data.get("brand_name") or "Brand")
+    brand_style = ParagraphStyle(
+        "BrandNameBig",
+        fontName=UNICODE_FONT_BOLD,
+        fontSize=34,
+        leading=40,
+        alignment=TA_CENTER,
+        textColor=HexColor("#111827"),
+        spaceAfter=4 * mm,
+    )
+    flowables.append(Paragraph(brand_name, brand_style))
+
+    # SoV score
+    sov = snapshot_data.get("share_of_voice")
+    sov_val = float(sov) if sov is not None else 0.0
+    sov_color = score_color(sov_val)
+
+    score_style = ParagraphStyle(
+        "SoVBig",
+        fontName=UNICODE_FONT_BOLD,
+        fontSize=68,
+        leading=76,
+        alignment=TA_CENTER,
+        textColor=sov_color,
+        spaceAfter=2 * mm,
+    )
+    sov_text = f"{sov_val:.0f}%" if sov is not None else "—"
+    flowables.append(Paragraph(sov_text, score_style))
+
+    label_style = ParagraphStyle(
+        "SoVLabel",
+        fontName=UNICODE_FONT_BOLD,
+        fontSize=14,
+        leading=18,
+        alignment=TA_CENTER,
+        textColor=sov_color,
+        spaceAfter=8 * mm,
+    )
+    flowables.append(Paragraph("Share of AI Voice", label_style))
+
+    # Project name
+    project_name = snapshot_data.get("project_name")
+    if project_name:
+        project_style = ParagraphStyle(
+            "ProjectLine",
+            fontName=UNICODE_FONT,
+            fontSize=11,
+            leading=14,
+            alignment=TA_CENTER,
+            textColor=primary,
+            spaceAfter=4 * mm,
+        )
+        flowables.append(Paragraph(_esc(project_name), project_style))
+
+    # Captured date
+    captured_at = snapshot_data.get("captured_at")
+    date_str = _format_date(captured_at)
+    if date_str:
+        flowables.append(Paragraph(date_str, _centered_small()))
+
+    # Platforms badge row
+    platforms = snapshot_data.get("platforms") or []
+    if platforms:
+        labeled = [_PLATFORM_LABEL_MAP.get(p, p.title()) for p in platforms]
+        badge_text = " · ".join(labeled)
+        badge_data = [[Paragraph(f"  {_esc(badge_text)}  ", _white_para())]]
+        badge_table = Table(badge_data, hAlign="CENTER")
+        badge_table.setStyle(
+            TableStyle([
+                ("BACKGROUND", (0, 0), (-1, -1), primary),
+                ("TEXTCOLOR", (0, 0), (-1, -1), colors.white),
+                ("ROUNDEDCORNERS", [4]),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+            ])
+        )
+        flowables.append(Spacer(1, 4 * mm))
+        flowables.append(badge_table)
+
+    flowables.append(PageBreak())
+    return flowables
+
+
+def build_brand_executive_summary(snapshot_data: dict, branding: dict | None = None) -> list[Flowable]:
+    """Narrative summary of the snapshot."""
+    flowables: list[Flowable] = []
+    flowables.append(Paragraph("Executive Summary", STYLE_H1))
+
+    brand = _esc(snapshot_data.get("brand_name") or "Your brand")
+    sov = snapshot_data.get("share_of_voice")
+    total = int(snapshot_data.get("total_queries") or 0)
+    successful = int(snapshot_data.get("successful_queries") or 0)
+    platforms = snapshot_data.get("platforms") or []
+    platform_labels = ", ".join(_PLATFORM_LABEL_MAP.get(p, p.title()) for p in platforms) or "—"
+
+    if sov is None:
+        narrative = (
+            f"<b>{brand}</b> was tracked across <b>{platform_labels}</b> with "
+            f"<b>{successful}/{total}</b> successful queries. This snapshot did "
+            f"not complete — results are unavailable."
+        )
+    else:
+        sov_f = float(sov)
+        rating = score_label(sov_f)
+        narrative = (
+            f"<b>{brand}</b> achieved a Share of AI Voice of <b>{sov_f:.1f}%</b> "
+            f"({rating}) across <b>{successful}/{total}</b> successful queries on "
+            f"<b>{platform_labels}</b>. Share of AI Voice measures how often your "
+            f"brand is surfaced when users ask AI assistants the questions that "
+            f"matter to your business — a direct proxy for visibility in the "
+            f"generative-search era."
+        )
+    flowables.append(Paragraph(narrative, STYLE_BODY))
+    flowables.append(Spacer(1, 3 * mm))
+
+    # Prompts list (first 5)
+    prompts = snapshot_data.get("prompts") or []
+    if prompts:
+        flowables.append(Paragraph("Tracked Prompts", STYLE_H2))
+        for i, p in enumerate(prompts[:5], 1):
+            flowables.append(Paragraph(f"{i}. {_esc(p)}", STYLE_BODY))
+        if len(prompts) > 5:
+            flowables.append(
+                Paragraph(
+                    f"<i>… and {len(prompts) - 5} more prompt(s).</i>", STYLE_SMALL
+                )
+            )
+
+    return flowables
+
+
+def build_brand_key_metrics(snapshot_data: dict, branding: dict | None = None) -> list[Flowable]:
+    """Four-column metric strip: SoV, Citation Rate, Avg Position, Sentiment."""
+    flowables: list[Flowable] = []
+    flowables.append(Paragraph("Key Metrics", STYLE_H1))
+
+    sov = snapshot_data.get("share_of_voice")
+    cit = snapshot_data.get("citation_rate")
+    pos = snapshot_data.get("avg_position")
+    sent = snapshot_data.get("sentiment_score")
+    cost = float(snapshot_data.get("cost_usd") or 0)
+
+    sov_str = f"{float(sov):.1f}%" if sov is not None else "—"
+    cit_str = f"{float(cit):.1f}%" if cit is not None else "—"
+    pos_str = f"#{float(pos):.1f}" if pos is not None else "—"
+    sent_str = _sentiment_label(sent) if sent is not None else "—"
+
+    sov_c = score_color(float(sov) if sov is not None else 0)
+    cit_c = score_color(float(cit) if cit is not None else 0)
+    sent_c = _sentiment_color(sent)
+
+    def metric_cell(label: str, value: str, color: HexColor, hint: str):
+        from reportlab.lib.styles import ParagraphStyle
+        from reportlab.lib.enums import TA_CENTER
+
+        label_style = ParagraphStyle(
+            "MLabel",
+            fontName=UNICODE_FONT,
+            fontSize=7,
+            leading=9,
+            alignment=TA_CENTER,
+            textColor=HexColor("#6b7280"),
+        )
+        value_style = ParagraphStyle(
+            "MValue",
+            fontName=UNICODE_FONT_BOLD,
+            fontSize=22,
+            leading=26,
+            alignment=TA_CENTER,
+            textColor=color,
+        )
+        hint_style = ParagraphStyle(
+            "MHint",
+            fontName=UNICODE_FONT,
+            fontSize=7,
+            leading=9,
+            alignment=TA_CENTER,
+            textColor=HexColor("#9ca3af"),
+        )
+        return [
+            Paragraph(label.upper(), label_style),
+            Spacer(1, 1 * mm),
+            Paragraph(_esc(value), value_style),
+            Spacer(1, 1 * mm),
+            Paragraph(_esc(hint), hint_style),
+        ]
+
+    cells = [[
+        metric_cell("Share of Voice", sov_str, sov_c, "% of queries mentioning brand"),
+        metric_cell("Citation Rate", cit_str, cit_c, "% of mentions with a link"),
+        metric_cell("Avg Position", pos_str, HexColor("#374151"), "Rank in the answer"),
+        metric_cell("Sentiment", sent_str, sent_c, "-1 neg … +1 pos"),
+    ]]
+
+    col_w = CONTENT_WIDTH / 4
+    tbl = Table(cells, colWidths=[col_w] * 4, hAlign="LEFT")
+    tbl.setStyle(TableStyle([
+        ("BOX", (0, 0), (-1, -1), 0.5, HexColor("#e5e7eb")),
+        ("INNERGRID", (0, 0), (-1, -1), 0.5, HexColor("#e5e7eb")),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 8),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+    ]))
+    flowables.append(tbl)
+    flowables.append(Spacer(1, 3 * mm))
+
+    cost_line = (
+        f"<i>Snapshot cost: <b>${cost:.4f}</b> · "
+        f"{int(snapshot_data.get('successful_queries') or 0)}/"
+        f"{int(snapshot_data.get('total_queries') or 0)} queries successful</i>"
+    )
+    flowables.append(Paragraph(cost_line, STYLE_SMALL))
+    return flowables
+
+
+def build_brand_platform_breakdown(snapshot_data: dict, branding: dict | None = None) -> list[Flowable]:
+    """Per-platform SoV bar chart."""
+    by_platform = snapshot_data.get("by_platform") or {}
+    if not by_platform:
+        return []
+
+    flowables: list[Flowable] = []
+    flowables.append(Paragraph("Platform Breakdown", STYLE_H1))
+    flowables.append(
+        Paragraph(
+            "Share of Voice per AI platform. Different models surface different "
+            "brands — a low score on one platform is a targeted optimization opportunity.",
+            STYLE_BODY,
+        )
+    )
+    flowables.append(Spacer(1, 3 * mm))
+
+    labeled: dict[str, float] = {}
+    for key, data in by_platform.items():
+        friendly = _PLATFORM_LABEL_MAP.get(key, key.title())
+        if isinstance(data, dict):
+            labeled[friendly] = float(data.get("sov") or 0)
+        else:
+            labeled[friendly] = float(data)
+
+    if labeled:
+        bar_chart = build_platform_bar_chart(labeled, width=int(CONTENT_WIDTH))
+        bar_chart.hAlign = "LEFT"
+        flowables.append(bar_chart)
+
+    return flowables
+
+
+def build_brand_competitor_landscape(snapshot_data: dict, branding: dict | None = None) -> list[Flowable]:
+    """Competitor SoV bar chart."""
+    comp_sov = snapshot_data.get("competitor_sov") or {}
+    if not comp_sov:
+        return []
+
+    flowables: list[Flowable] = []
+    flowables.append(Paragraph("Competitor Landscape", STYLE_H1))
+    flowables.append(
+        Paragraph(
+            "How often competitors are mentioned in responses to the same prompts. "
+            "Gaps here map directly to content and authority opportunities.",
+            STYLE_BODY,
+        )
+    )
+    flowables.append(Spacer(1, 3 * mm))
+
+    # Include the brand itself as first row for comparison
+    brand_name = snapshot_data.get("brand_name") or "Your brand"
+    brand_sov = snapshot_data.get("share_of_voice")
+    labeled: dict[str, float] = {}
+    if brand_sov is not None:
+        labeled[f"{brand_name} (you)"] = float(brand_sov)
+
+    # Sort competitors desc, top 8
+    sorted_comps = sorted(
+        ((k, float(v)) for k, v in comp_sov.items()),
+        key=lambda x: x[1],
+        reverse=True,
+    )[:8]
+    for name, val in sorted_comps:
+        labeled[name] = val
+
+    if labeled:
+        bar_chart = build_platform_bar_chart(labeled, width=int(CONTENT_WIDTH))
+        bar_chart.hAlign = "LEFT"
+        flowables.append(bar_chart)
+
+    flowables.append(PageBreak())
+    return flowables
+
+
+def build_brand_trend(snapshot_data: dict, branding: dict | None = None) -> list[Flowable]:
+    """Historical Share-of-Voice trend line chart."""
+    trend = snapshot_data.get("trend") or []
+    if not trend or len(trend) < 2:
+        return []
+
+    b = _resolve_branding(branding)
+    primary = _primary_hex_color(b)
+    flowables: list[Flowable] = []
+    flowables.append(Paragraph("Share of Voice — Trend", STYLE_H1))
+    flowables.append(
+        Paragraph(
+            "Your Share of AI Voice over recent snapshots. Consistent upward "
+            "movement reflects the compounding impact of content, citations, "
+            "and entity signals.",
+            STYLE_BODY,
+        )
+    )
+    flowables.append(Spacer(1, 3 * mm))
+
+    points: list[tuple[str, float]] = []
+    for p in trend:
+        captured = p.get("captured_at")
+        if isinstance(captured, str):
+            try:
+                dt = datetime.fromisoformat(captured.replace("Z", "+00:00"))
+            except ValueError:
+                dt = None
+        else:
+            dt = captured
+        label = dt.strftime("%b %d") if dt else "—"
+        sov = p.get("share_of_voice")
+        if sov is not None:
+            points.append((label, float(sov)))
+
+    if len(points) >= 2:
+        chart = build_trend_line_chart(points, width=int(CONTENT_WIDTH), primary_color=primary)
+        chart.hAlign = "LEFT"
+        flowables.append(chart)
+
+    return flowables
+
+
+def build_brand_mentions_table(snapshot_data: dict, branding: dict | None = None) -> list[Flowable]:
+    """Full mentions table: one row per (prompt × platform)."""
+    mentions = snapshot_data.get("mentions") or []
+    if not mentions:
+        return []
+
+    flowables: list[Flowable] = []
+    flowables.append(Paragraph("Query Results", STYLE_H1))
+    flowables.append(
+        Paragraph(
+            "Per-query breakdown of every prompt across every platform, with the "
+            "raw excerpt around the mention for auditability.",
+            STYLE_BODY,
+        )
+    )
+    flowables.append(Spacer(1, 3 * mm))
+
+    header = [
+        Paragraph("<b>Platform</b>", STYLE_SMALL),
+        Paragraph("<b>Prompt</b>", STYLE_SMALL),
+        Paragraph("<b>Mentioned</b>", STYLE_SMALL),
+        Paragraph("<b>Pos</b>", STYLE_SMALL),
+        Paragraph("<b>Sentiment</b>", STYLE_SMALL),
+        Paragraph("<b>Excerpt</b>", STYLE_SMALL),
+    ]
+    rows = [header]
+    style_cmds = [
+        ("BACKGROUND", (0, 0), (-1, 0), HexColor("#f3f4f6")),
+        ("FONTNAME", (0, 0), (-1, 0), UNICODE_FONT_BOLD),
+        ("FONTSIZE", (0, 0), (-1, -1), 8),
+        ("GRID", (0, 0), (-1, -1), 0.5, HexColor("#e5e7eb")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+    ]
+
+    for row_idx, m in enumerate(mentions, start=1):
+        platform = _PLATFORM_LABEL_MAP.get(m.get("platform") or "", str(m.get("platform") or ""))
+        was_mentioned = bool(m.get("was_mentioned"))
+        pos = m.get("position")
+        sent = m.get("sentiment")
+        excerpt = (m.get("raw_response_excerpt") or "").strip()
+        if len(excerpt) > 280:
+            excerpt = excerpt[:280] + "…"
+        error = m.get("error")
+        if error and not excerpt:
+            excerpt = f"[error] {error[:240]}"
+
+        mention_mark = "✓" if was_mentioned else "—"
+        mention_color = COLOR_EXCELLENT if was_mentioned else HexColor("#9ca3af")
+        mention_hex = mention_color.hexval().replace("0x", "#")
+
+        pos_str = f"#{int(pos)}" if pos else "—"
+        sent_str = _sentiment_label(sent) if sent is not None else "—"
+
+        rows.append([
+            Paragraph(_esc(platform), STYLE_SMALL),
+            Paragraph(_esc(m.get("prompt") or ""), STYLE_SMALL),
+            Paragraph(
+                f'<font color="{mention_hex}"><b>{mention_mark}</b></font>',
+                STYLE_SMALL,
+            ),
+            Paragraph(pos_str, STYLE_SMALL),
+            Paragraph(_esc(sent_str), STYLE_SMALL),
+            Paragraph(_esc(excerpt) or "—", STYLE_SMALL),
+        ])
+
+        if error:
+            style_cmds.append(
+                ("BACKGROUND", (0, row_idx), (-1, row_idx), HexColor("#fef2f2"))
+            )
+
+    col_widths = [
+        CONTENT_WIDTH * 0.12,
+        CONTENT_WIDTH * 0.22,
+        CONTENT_WIDTH * 0.08,
+        CONTENT_WIDTH * 0.06,
+        CONTENT_WIDTH * 0.12,
+        CONTENT_WIDTH * 0.40,
+    ]
+    tbl = Table(rows, colWidths=col_widths, repeatRows=1)
+    tbl.setStyle(TableStyle(style_cmds))
+    flowables.append(tbl)
+    flowables.append(PageBreak())
+    return flowables
+
+
+def build_brand_methodology(branding: dict | None = None) -> list[Flowable]:
+    """Methodology + glossary for brand tracking reports."""
+    b = _resolve_branding(branding)
+    flowables: list[Flowable] = []
+
+    flowables.append(Paragraph("Methodology", STYLE_H1))
+
+    flowables.append(Paragraph("<b>How we measure Share of AI Voice</b>", STYLE_H2))
+    flowables.append(
+        Paragraph(
+            "For each tracker, we run every configured prompt on every configured "
+            "AI platform (Claude, OpenAI, Perplexity). Each response is parsed to "
+            "detect whether your brand name appears in the answer text. Share of "
+            "AI Voice is defined as the percentage of successful queries in which "
+            "your brand was mentioned at least once.",
+            STYLE_BODY,
+        )
+    )
+    flowables.append(Spacer(1, 2 * mm))
+
+    flowables.append(Paragraph("<b>Citation Rate</b>", STYLE_H2))
+    flowables.append(
+        Paragraph(
+            "When an AI platform surfaces a citation link alongside the mention, "
+            "we check whether any citation URL matches your brand's domain. "
+            "Citation Rate is the percentage of your mentions that link back to you.",
+            STYLE_BODY,
+        )
+    )
+    flowables.append(Spacer(1, 2 * mm))
+
+    flowables.append(Paragraph("<b>Average Position</b>", STYLE_H2))
+    flowables.append(
+        Paragraph(
+            "Where your brand appears in the ordered list of named entities in the "
+            "AI's answer. Position 1 means you were mentioned first — the strongest "
+            "signal that the model associates the prompt with your brand.",
+            STYLE_BODY,
+        )
+    )
+    flowables.append(Spacer(1, 2 * mm))
+
+    flowables.append(Paragraph("<b>Sentiment</b>", STYLE_H2))
+    flowables.append(
+        Paragraph(
+            "We extract a ±200 character window around each brand mention and "
+            "classify it on a -1 (negative) to +1 (positive) scale using Claude "
+            "Haiku. The reported score is the average across all mentions in the "
+            "snapshot. Sentiment is only meaningful when Share of Voice is non-zero.",
+            STYLE_BODY,
+        )
+    )
+    flowables.append(Spacer(1, 2 * mm))
+
+    flowables.append(Paragraph("<b>Competitor Share</b>", STYLE_H2))
+    flowables.append(
+        Paragraph(
+            "Competitors are detected using the same matching logic as the brand. "
+            "A competitor's SoV is the percentage of queries in which its name was "
+            "surfaced, whether or not your brand was also mentioned. Competitors "
+            "always competing for the same prompts is the single clearest signal "
+            "of where to invest in content and authority.",
+            STYLE_BODY,
+        )
+    )
+
+    flowables.append(Spacer(1, 6 * mm))
+    flowables.append(Paragraph(b["footer_text"], STYLE_FOOTER))
     return flowables

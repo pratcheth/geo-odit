@@ -269,6 +269,22 @@ class ApiClient {
     );
   }
 
+  async downloadBrandSnapshotReport(
+    token: string,
+    trackerId: string,
+    snapshotId: string,
+  ): Promise<Blob> {
+    const response = await fetch(
+      `${this.baseUrl}/api/v1/brand-trackers/${trackerId}/snapshots/${snapshotId}/report`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ detail: "Request failed" }));
+      throw new Error(error.detail || `HTTP ${response.status}`);
+    }
+    return response.blob();
+  }
+
   // Billing
   async getUsage(token: string) {
     return this.fetch<Usage>("/api/v1/billing/usage", { token });

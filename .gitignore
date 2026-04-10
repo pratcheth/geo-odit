@@ -21,6 +21,7 @@ data/
 results.json
 sb.json
 cyrillic-test.pdf
+brand-report-*.pdf
 pricing.html
 *.png
 .superpowers/brainstorm/
