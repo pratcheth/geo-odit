@@ -28,5 +28,9 @@ CLAUDE_COST_PER_QUERY = 0.031
 OPENAI_MODEL = "gpt-4o-mini-search-preview"
 OPENAI_COST_PER_QUERY = 0.026
 
+# Google Gemini with Google Search grounding — free tier, Google's own index.
+GEMINI_MODEL = "gemini-2.0-flash"
+GEMINI_COST_PER_QUERY = 0.0  # free tier
+
 # Excerpt window around brand mention (chars before and after).
 EXCERPT_WINDOW = 250

@@ -99,7 +99,7 @@ export interface Usage {
 // ── Brand tracking ─────────────────────────────────────────────────────
 
 export type TrackingFrequency = "weekly" | "daily";
-export type TrackingPlatform = "perplexity" | "claude" | "openai";
+export type TrackingPlatform = "perplexity" | "claude" | "openai" | "gemini";
 export type TrackerSnapshotStatus = "pending" | "running" | "completed" | "failed";
 
 export interface BrandTracker {

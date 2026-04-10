@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 const PLATFORM_OPTIONS: { value: TrackingPlatform; label: string; blurb: string }[] = [
   { value: "claude", label: "Claude", blurb: "Anthropic with web search" },
   { value: "openai", label: "ChatGPT", blurb: "GPT-4o mini with web search" },
-  { value: "perplexity", label: "Perplexity", blurb: "Sonar with built-in search" },
+  { value: "gemini", label: "Gemini", blurb: "Google Search grounding" },
 ];
 
 export default function NewBrandTrackerPage() {
@@ -27,6 +27,8 @@ export default function NewBrandTrackerPage() {
   const projectId = params.id as string;
 
   const [usage, setUsage] = useState<Usage | null>(null);
+  const [usageLoading, setUsageLoading] = useState(true);
+  const [usageError, setUsageError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [brandName, setBrandName] = useState("");
@@ -38,8 +40,13 @@ export default function NewBrandTrackerPage() {
   useEffect(() => {
     async function load() {
       try {
+        setUsageLoading(true);
+        setUsageError(null);
         const token = await getToken();
-        if (!token) return;
+        if (!token) {
+          setUsageError("Not authenticated");
+          return;
+        }
         const u = await api.getUsage(token);
         setUsage(u);
         // Default frequency to the first allowed
@@ -47,7 +54,10 @@ export default function NewBrandTrackerPage() {
           setFrequency(u.tracker_allowed_frequencies[0] as TrackingFrequency);
         }
       } catch (e) {
-        console.error(e);
+        console.error("Failed to load usage:", e);
+        setUsageError(e instanceof Error ? e.message : "Failed to load usage");
+      } finally {
+        setUsageLoading(false);
       }
     }
     load();
@@ -108,6 +118,39 @@ export default function NewBrandTrackerPage() {
   const maxPlatforms = usage?.tracker_max_platforms ?? 0;
   const allowedFreqs = usage?.tracker_allowed_frequencies ?? [];
   const planAllowsTracking = (usage?.trackers_limit ?? 0) > 0;
+
+  if (usageLoading) {
+    return (
+      <div className="mx-auto max-w-lg flex items-center justify-center py-12">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (usageError) {
+    return (
+      <div className="mx-auto max-w-lg space-y-4 animate-fade-up">
+        <Link
+          href={`/dashboard/projects/${projectId}/brand-tracking`}
+          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back
+        </Link>
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-heading text-base">Unable to load</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-muted-foreground">{usageError}</p>
+            <Button size="sm" onClick={() => window.location.reload()}>
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   if (usage && !planAllowsTracking) {
     return (

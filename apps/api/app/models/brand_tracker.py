@@ -30,7 +30,7 @@ class TrackingPlatform(str, enum.Enum):
     perplexity = "perplexity"
     claude = "claude"
     openai = "openai"
-    # google_aio deferred to phase 2 (needs SerpAPI / DataForSEO)
+    gemini = "gemini"
 
 
 class TrackerStatus(str, enum.Enum):

@@ -51,6 +51,9 @@ def _build_client(platform: str) -> PlatformClient | None:
         if platform == "openai":
             from geo_core.tracking.openai_search import OpenAISearchClient
             return OpenAISearchClient()
+        if platform == "gemini":
+            from geo_core.tracking.gemini_search import GeminiSearchClient
+            return GeminiSearchClient()
     except PlatformNotConfiguredError as exc:
         log.warning("Platform %s skipped: %s", platform, exc)
         return None

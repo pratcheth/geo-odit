@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     perplexity_api_key: str = ""
     openai_api_key: str = ""
+    google_api_key: str = ""
     brand_tracking_enabled: bool = True
     brand_tracking_max_concurrent: int = 5
 
